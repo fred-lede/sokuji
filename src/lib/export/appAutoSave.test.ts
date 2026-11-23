@@ -26,6 +26,9 @@ vi.mock('../../utils/conversationExport', async (orig) => ({
 }));
 
 import { autoSaveConversation } from './appAutoSave';
+import { registerReleasedCatalog } from '../lineup/catalog.testing';
+
+registerReleasedCatalog();
 
 const seg = (over: Partial<Segment>): Segment => ({ id: 'x', ref: 1, side: 'source', text: '', final: true, openedAt: 1_700_000_000_000, marks: [], speech: [], ...over });
 const legs: Leg[] = [{
@@ -42,7 +45,7 @@ const participantLeg: Leg = {
     seg({ id: 'r:participant:2', side: 'translation', text: 'こんにちは。', origin: 'p1', openedAt: 1_700_000_010_400 }),
   ],
 };
-const info = { provider: 'fake', models: { asrModel: 'fake' }, startedAt: 0 };
+const info = { provider: 'fake', stages: { transcription: 'fake', translation: 'fake', speech: 'fake' }, models: { asrModel: 'fake' }, startedAt: 0 };
 const invoke = vi.fn();
 const note = vi.fn();
 

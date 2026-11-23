@@ -1,14 +1,21 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { isPresent } from '../lib/provider/presence';
 import { AUTO, normalizePair } from '../lib/provider/languages';
-import type { AnyProvider, AuthContext } from '../lib/provider/types';
+import type { AnyProvider } from '../lib/provider/types';
+import type { AuthContext } from '../lib/run/types';
 import { parseCode } from '../lib/language/code';
 import en from '../locales/en/translation.json';
 import { LEGACY_SLICE_KEYS } from '../lib/session/storedSettings';
 import { isKizunaAIEnabled } from '../utils/environment';
 import { fakeLeasedProvider } from './fake/leased';
 import { fakeProvider } from './fake/provider';
+import { fakeTranscriberProvider } from './fake/transcriber';
+import { fakeTranslatorProvider } from './fake/translator';
+import { fakeVoiceProvider } from './fake/voice';
 import { FAKE_DEFAULTS } from './fake/settings';
+import { RUN_STAGES, SP, TR_TL } from '../lib/lineup/types';
+import { capabilitiesAlone, runsAlone, unitsOf, wholePlan } from '../lib/plan/wholeUnit';
+import { createKizunaSonioxProvider } from './soniox/kizuna';
 import { PROVIDERS, currentPresenceEnv, getProvider, presentProviders } from './registry';
 
 /** The keys the language pair persists under, beside every provider's settings. */
@@ -57,13 +64,16 @@ describe('the registry', () => {
     }
   });
 
-  it('offers at least one turn mode', () => {
-    for (const p of PROVIDERS) expect(p.turns(p.settings.defaults).length, p.id).toBeGreaterThan(0);
+  it('every unit of every provider offers at least one turn mode', () => {
+    for (const p of PROVIDERS) for (const u of p.units) expect(u.capabilities(p.settings.defaults).turns.length, `${p.id} ${u.id}`).toBeGreaterThan(0);
   });
 
   it('includes the fake in development builds, on every platform', () => {
     expect(getProvider('fake')).toBe(fakeProvider);
     expect(getProvider('fake_leased')).toBe(fakeLeasedProvider);
+    expect(getProvider('fake_voice')).toBe(fakeVoiceProvider);
+    expect(getProvider('fake_transcriber')).toBe(fakeTranscriberProvider);
+    expect(getProvider('fake_translator')).toBe(fakeTranslatorProvider);
     for (const platform of ['electron', 'extension', 'web'] as const) {
       const ids = presentProviders({ platform, dev: true, enabled: new Set(), kizuna: true, switchOn: () => false }).map((p) => p.id);
       expect(ids).toContain('fake');
@@ -77,6 +87,9 @@ describe('the registry', () => {
     const released = await import('./registry');
     expect(released.PROVIDERS.map((p) => p.id)).not.toContain('fake');
     expect(released.PROVIDERS.map((p) => p.id)).not.toContain('fake_leased');
+    expect(released.PROVIDERS.map((p) => p.id)).not.toContain('fake_voice');
+    expect(released.PROVIDERS.map((p) => p.id)).not.toContain('fake_transcriber');
+    expect(released.PROVIDERS.map((p) => p.id)).not.toContain('fake_translator');
   });
 
   it("a release build offers no flagged provider and, without the umbrella, no managed one (D24 release check, F6)", () => {
@@ -137,11 +150,39 @@ describe('the invariants every provider meets (F17)', () => {
     vi.resetModules();
   });
 
-  const DEV_ONLY_IDS = ['fake', 'fake_leased'];
+  const DEV_ONLY_IDS = ['fake', 'fake_leased', 'fake_voice', 'fake_transcriber', 'fake_translator'];
   const released = PROVIDERS.filter((p) => !DEV_ONLY_IDS.includes(p.id));
   const at = (tree: unknown, path: string) => path.split('.').reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], tree);
   const signedOut: AuthContext = { signedIn: false, getToken: async () => null };
   const signedIn: AuthContext = { signedIn: true, getToken: async () => 'token' };
+
+  const NEVER_SPEAKS = ['bing', 'openai_text', 'gemini_text', 'openai_compatible', 'fake_transcriber', 'fake_translator'];
+  const WHOLE = ['kizunaai_qwen', 'local_inference', 'gemini', 'volcengine_ast2', 'openai', 'openai_translate', 'openai_live', 'qwen_livetranslate', 'palabraai', 'fake', 'fake_leased'];
+  const SONIOX = ['kizunaai_soniox', 'soniox'];
+  const silentParticipant = createKizunaSonioxProvider({ participantSpeech: false });
+
+  it('says alone whether it speaks, and lets its participant speak, as it always did', () => {
+    for (const p of PROVIDERS) expect(capabilitiesAlone(p, 'speech'), p.id).toMatchObject({ speech: NEVER_SPEAKS.includes(p.id) ? 'never' : 'optional', participantSpeech: true });
+    expect(capabilitiesAlone(silentParticipant, 'speech').participantSpeech).toBe(false);
+  });
+  it('of the providers the wizard offers, the two Soniox ones alone run face-to-face', () => {
+    const offered = PROVIDERS.filter((p) => runsAlone(p) || p.kind === 'managed');
+    expect(offered.filter((p) => capabilitiesAlone(p, 'transcription').faceToFace).map((p) => p.id)).toEqual(SONIOX);
+  });
+  it('runs alone, and plans a run on itself alone, as it always did', () => {
+    for (const p of PROVIDERS) {
+      const expected = WHOLE.includes(p.id) ? [['whole', RUN_STAGES]] : SONIOX.includes(p.id) ? [['stt', TR_TL], ['tts', SP]] : [[unitsOf(p)[0].id, RUN_STAGES]];
+      expect(wholePlan(p).units.map((u) => [u.unit.id, u.stages]), p.id).toEqual(expected);
+      expect(runsAlone(p), p.id).toBe(WHOLE.includes(p.id) || SONIOX.includes(p.id));
+    }
+  });
+  it('carries no run member of its own: a session runs its units', () => {
+    const RUN_MEMBERS = ['speech', 'textInput', 'boundaries', 'turns', 'participantSpeech', 'faceToFace', 'build', 'describe', 'start'];
+    for (const p of [...PROVIDERS, silentParticipant]) expect(RUN_MEMBERS.filter((m) => m in p), p.id).toEqual([]);
+  });
+  it('an end-to-end service declares its one session as a whole unit', () => {
+    for (const p of PROVIDERS.filter((q) => q.endToEnd)) expect(p.units.map((u) => u.id), p.id).toEqual(['whole']);
+  });
 
   it('lets only LocalInference read the pair and the legs in its check, so a pick or an audio-mode switch checks no network provider again', () => {
     expect(PROVIDERS.filter((p) => p.checkReadsDirection).map((p) => p.id)).toEqual(['local_inference']);
@@ -156,15 +197,18 @@ describe('the invariants every provider meets (F17)', () => {
       openai: [],
       openai_translate: [],
       openai_live: [],
-      openai_compatible: ['endpoint', 'asrModel', 'translateModel'],
       // The region picks the key field (`sonioxKeyField`).
       soniox: ['region'],
       palabraai: ['authMode'],
+      // A text model's check tries the model and the reasoning chosen for the translation, and for the notes.
+      openai_text: ['translationModel', 'translationReasoning'],
+      gemini_text: ['translationModel', 'translationReasoning'],
+      openai_compatible: ['translationModel', 'translationReasoning'],
     });
   });
 
   // The providers the old path had: a provider new since (Qwen LiveTranslate) has no old spelling and no stored slice.
-  const PORTED = ['kizunaai_soniox', 'local_inference', 'gemini', 'volcengine_ast2', 'openai', 'openai_translate', 'openai_live', 'openai_compatible', 'soniox', 'palabraai'];
+  const PORTED = ['kizunaai_soniox', 'local_inference', 'gemini', 'volcengine_ast2', 'openai', 'openai_translate', 'openai_live', 'soniox', 'palabraai'];
   const ported = released.filter((p) => PORTED.includes(p.id));
 
   it("every ported id is the old Provider enum's spelling (controller ruling 2)", () => {
@@ -182,8 +226,10 @@ describe('the invariants every provider meets (F17)', () => {
       const key = p.id;
       expect(at(en, `providers.${key}.name`), p.id).toEqual(expect.any(String));
       expect(at(en, `providers.${key}.name`), p.id).not.toBe('');
-      expect(at(en, `providers.${key}.description`), p.id).toEqual(expect.any(String));
-      expect(at(en, `providers.${key}.description`), p.id).not.toBe('');
+      // An online provider (Bing) says its one line as a `note` ("Free · online, a Microsoft service").
+      const line = at(en, `providers.${key}.${p.kind === 'online' ? 'note' : 'description'}`);
+      expect(line, p.id).toEqual(expect.any(String));
+      expect(line, p.id).not.toBe('');
     }
   });
 
@@ -358,12 +404,13 @@ describe('the invariants every provider meets (F17)', () => {
     const releaseBuild = await import('./registry');
     // each provider plan adds its id where the owner orders it (spec: "one line in the order test").
     // Kizuna Soniox first, unflagged (Stage 2 Kizuna Soniox, ruling 6): the owner's 2026-09-12
-    // product order put the managed provider first; then LocalInference, Gemini (Stage 2 Gemini, ruling 6), Doubao AST 2.0 (Stage 2 Volcengine AST2, ruling 5), Qwen LiveTranslate (spec 2026-10-13 §8, unflagged by the owner 2026-10-14), OpenAI Realtime (Stage 2 OpenAI Realtime, ruling 18), OpenAI Translate (Stage 2 OpenAI Translate, ruling 11), OpenAI Live (Stage 2 OpenAI Live, ruling 9), OpenAI Compatible (spec 2026-11-03) before Soniox with your own key, and Palabra AI last (Stage 2 Palabra, ruling 14).
-    expect(releaseBuild.PROVIDERS.map((p) => p.id)).toEqual(['kizunaai_soniox', 'kizunaai_qwen', 'local_inference', 'gemini', 'volcengine_ast2', 'openai', 'openai_translate', 'openai_live', 'openai_compatible', 'soniox', 'qwen_livetranslate', 'palabraai']);
+    // product order put the managed provider first; then LocalInference, Bing (online, translation only; step 1), Gemini (Stage 2 Gemini, ruling 6), Doubao AST 2.0 (Stage 2 Volcengine AST2, ruling 5), Qwen LiveTranslate (spec 2026-10-13 §8, unflagged by the owner 2026-10-14), OpenAI Realtime (Stage 2 OpenAI Realtime, ruling 18), OpenAI Translate (Stage 2 OpenAI Translate, ruling 11), OpenAI Live (Stage 2 OpenAI Live, ruling 9), Soniox with your own key, and Palabra AI last (Stage 2 Palabra, ruling 14).
+    // Then the text models, which translate another provider's transcription (spec 2026-11-22 §2): OpenAI's, Gemini's and a compatible service.
+    expect(releaseBuild.PROVIDERS.map((p) => p.id)).toEqual(['kizunaai_soniox', 'kizunaai_qwen', 'local_inference', 'bing', 'edge', 'gemini', 'volcengine_ast2', 'openai', 'openai_translate', 'openai_live', 'soniox', 'qwen_livetranslate', 'palabraai', 'openai_text', 'gemini_text', 'openai_compatible']);
   });
 
-  it('a development build adds exactly the two fakes', () => {
-    expect(PROVIDERS.map((p) => p.id)).toEqual([...released.map((p) => p.id), 'fake', 'fake_leased']);
+  it('a development build adds exactly the five fakes', () => {
+    expect(PROVIDERS.map((p) => p.id)).toEqual([...released.map((p) => p.id), 'fake', 'fake_leased', 'fake_voice', 'fake_transcriber', 'fake_translator']);
   });
 });
 

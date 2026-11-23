@@ -6,7 +6,7 @@ import type { Leg, LegName, Notice } from '../conversation/types';
 import { isElectron } from '../../utils/environment';
 import type {
   HistoryLegInput, HistoryNotes, HistoryNotesInput, HistoryNotesRow, HistoryRecord, HistoryRecordInput, HistoryRecordRow,
-  HistorySearchResult, HistorySegment, HistorySentence, HistorySentenceInput, HistorySentenceSide, HistorySpeaker,
+  HistoryCorrection, HistorySearchResult, HistorySegment, HistorySentence, HistorySentenceInput, HistorySentenceSide, HistorySpeaker,
   HistoryRecognizePhase, HistoryRecognizeRequest, HistoryStatus, HistoryTrackPiece, HistoryTranscriptOrigin, HistoryUsage,
   FileToken,
 } from './types';
@@ -26,9 +26,28 @@ export interface HistoryPort {
   deleteTranscript(args: { transcriptId: number }): Promise<void>;
   appendSentences(args: { transcriptId: number; sentences: HistorySentenceInput[] }): Promise<{ added: number }>;
   reviseSentences(args: { transcriptId: number; revisions: Array<{ n: number; text: string }> }): Promise<void>;
+  /** A finished record's sentences rewritten by hand; each keeps what was heard (design §5.2). */
+  editSentences(args: { transcriptId: number; edits: Array<{ n: number; text: string }> }): Promise<void>;
+  /** One fix of a misheard word: its sentences (and notes version) as found and as written; returns its id (§5.1). */
+  applyCorrection(args: {
+    transcriptId: number; from: string; to: string;
+    sentences: Array<{ n: number; before: string; after: string }>;
+    /** `editedAt`: when the notes version is marked edited by hand; absent leaves the mark as it is. */
+    notes: { id: number; before: string; after: string; editedAt?: number | null } | null;
+  }): Promise<number>;
+  /** A fix taken back exactly; with `forget` (an undo) it leaves no trace. */
+  /** `notesEditedAt`: the notes version's mark once the revert changed it back; absent leaves the mark as it is. */
+  revertCorrection(args: { id: number; forget?: boolean; notesEditedAt?: number | null }): Promise<{ restored: number; kept: number }>;
+  listCorrections(args: { transcriptId: number }): Promise<HistoryCorrection[]>;
+  /** A sentence back to what was heard. */
+  restoreSentence(args: { transcriptId: number; n: number }): Promise<void>;
   getSentences(args: { transcriptId: number }): Promise<HistorySentence[]>;
   renameSpeaker(args: { transcriptId: number; side: HistorySentenceSide; speaker: string; name: string }): Promise<void>;
   reassignSentence(args: { transcriptId: number; n: number; speaker: string | null }): Promise<void>;
+  /** Many sentences to another speaker (null: the recognizer's) in one write; refused whole when one is missing. */
+  reassignSentences(args: { transcriptId: number; moves: Array<{ n: number; speaker: string | null }> }): Promise<void>;
+  /** A notes version written back whole, refused (STALE) when it is no longer `before`; `editedAt` marks it (null: unmarked). */
+  editNotes(args: { id: number; before: string; after: string; editedAt: number | null }): Promise<void>;
   getSpeakers(args: { transcriptId: number }): Promise<HistorySpeaker[]>;
   saveNotes(args: HistoryNotesInput): Promise<number>;
   listNotes(args: { recordId: string }): Promise<HistoryNotesRow[]>;
@@ -80,9 +99,16 @@ export const HISTORY_PORT_CHANNELS = [
   ['deleteTranscript', 'history:delete-transcript'],
   ['appendSentences', 'history:append-sentences'],
   ['reviseSentences', 'history:revise-sentences'],
+  ['editSentences', 'history:edit-sentences'],
+  ['applyCorrection', 'history:apply-correction'],
+  ['revertCorrection', 'history:revert-correction'],
+  ['listCorrections', 'history:list-corrections'],
+  ['restoreSentence', 'history:restore-sentence'],
   ['getSentences', 'history:get-sentences'],
   ['renameSpeaker', 'history:rename-speaker'],
   ['reassignSentence', 'history:reassign-sentence'],
+  ['reassignSentences', 'history:reassign-sentences'],
+  ['editNotes', 'history:edit-notes'],
   ['getSpeakers', 'history:get-speakers'],
   ['saveNotes', 'history:save-notes'],
   ['listNotes', 'history:list-notes'],
@@ -133,9 +159,16 @@ export function electronHistoryPort(invoke: Invoke): HistoryPort {
     deleteTranscript: (a) => call('history:delete-transcript', a),
     appendSentences: (a) => call('history:append-sentences', a),
     reviseSentences: (a) => call('history:revise-sentences', a),
+    editSentences: (a) => call('history:edit-sentences', a),
+    applyCorrection: (a) => call('history:apply-correction', a),
+    revertCorrection: (a) => call('history:revert-correction', a),
+    listCorrections: (a) => call('history:list-corrections', a),
+    restoreSentence: (a) => call('history:restore-sentence', a),
     getSentences: (a) => call('history:get-sentences', a),
     renameSpeaker: (a) => call('history:rename-speaker', a),
     reassignSentence: (a) => call('history:reassign-sentence', a),
+    reassignSentences: (a) => call('history:reassign-sentences', a),
+    editNotes: (a) => call('history:edit-notes', a),
     getSpeakers: (a) => call('history:get-speakers', a),
     saveNotes: (a) => call('history:save-notes', a),
     listNotes: (a) => call('history:list-notes', a),
@@ -173,9 +206,16 @@ export const nullHistoryPort: HistoryPort = {
   deleteTranscript: async () => {},
   appendSentences: async () => ({ added: 0 }),
   reviseSentences: nothing,
+  editSentences: nothing,
+  applyCorrection: async () => 0,
+  revertCorrection: async () => ({ restored: 0, kept: 0 }),
+  listCorrections: async () => [],
+  restoreSentence: nothing,
   getSentences: async () => [],
   renameSpeaker: nothing,
   reassignSentence: nothing,
+  reassignSentences: nothing,
+  editNotes: nothing,
   getSpeakers: async () => [],
   saveNotes: async () => 0,
   listNotes: async () => [],

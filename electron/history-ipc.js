@@ -29,9 +29,16 @@ const HISTORY_CHANNELS = Object.freeze({
   'history:delete-transcript': 'deleteTranscript',
   'history:append-sentences': 'appendSentences',
   'history:revise-sentences': 'reviseSentences',
+  'history:edit-sentences': 'editSentences',
+  'history:apply-correction': 'applyCorrection',
+  'history:revert-correction': 'revertCorrection',
+  'history:list-corrections': 'listCorrections',
+  'history:restore-sentence': 'restoreSentence',
   'history:get-sentences': 'getSentences',
   'history:rename-speaker': 'renameSpeaker',
   'history:reassign-sentence': 'reassignSentence',
+  'history:reassign-sentences': 'reassignSentences',
+  'history:edit-notes': 'editNotes',
   'history:get-speakers': 'getSpeakers',
   'history:save-notes': 'saveNotes',
   'history:list-notes': 'listNotes',
@@ -95,9 +102,16 @@ function setupHistoryHandlers({
   ipcMain.handle('history:delete-transcript', handle('deleteTranscript'));
   ipcMain.handle('history:append-sentences', handle('appendSentences'));
   ipcMain.handle('history:revise-sentences', handle('reviseSentences'));
+  ipcMain.handle('history:edit-sentences', handle('editSentences'));
+  ipcMain.handle('history:apply-correction', handle('applyCorrection'));
+  ipcMain.handle('history:revert-correction', handle('revertCorrection'));
+  ipcMain.handle('history:list-corrections', handle('listCorrections'));
+  ipcMain.handle('history:restore-sentence', handle('restoreSentence'));
   ipcMain.handle('history:get-sentences', handle('getSentences'));
   ipcMain.handle('history:rename-speaker', handle('renameSpeaker'));
   ipcMain.handle('history:reassign-sentence', handle('reassignSentence'));
+  ipcMain.handle('history:reassign-sentences', handle('reassignSentences'));
+  ipcMain.handle('history:edit-notes', handle('editNotes'));
   ipcMain.handle('history:get-speakers', handle('getSpeakers'));
   ipcMain.handle('history:save-notes', handle('saveNotes'));
   ipcMain.handle('history:list-notes', handle('listNotes'));

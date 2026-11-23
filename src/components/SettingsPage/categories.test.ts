@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, filterCategories, targetToCategory } from './categories';
+import { registerReleasedCatalog } from '../../lib/lineup/catalog.testing';
+
+registerReleasedCatalog();
 
 const EN: Record<string, string> = {
   'settingsPage.categories.lineup': 'Languages and line-up',
@@ -34,6 +37,10 @@ describe('the settings categories', () => {
       expect(targetToCategory(`models-${stage}`)).toEqual({ category: 'models', anchor: `models-${stage}` });
   });
 
+  it("maps Models and storage itself, where This device's row in the accounts goes", () => {
+    expect(targetToCategory('models')).toEqual({ category: 'models', anchor: null });
+  });
+
   it("maps the local engine's voices to the line-up", () => {
     expect(targetToCategory('local-voices')).toEqual({ category: 'lineup', anchor: 'local-voices' });
   });
@@ -61,6 +68,16 @@ describe('the settings categories', () => {
 
   it('lists the categories in the agreed order', () => {
     expect(CATEGORIES.map((c) => c.id)).toEqual(['lineup', 'words', 'accounts', 'models', 'audio', 'display', 'history', 'general']);
+  });
+
+  // The registry registers the catalog as it loads; this module may load before it, so it reads the catalog only when
+  // it searches.
+  it('the settings categories load before any catalog is registered', async () => {
+    vi.resetModules();
+    const fresh = await import('./categories');
+    expect(fresh.CATEGORIES.map((c) => c.id)).toContain('accounts');
+    (await import('../../lib/lineup/catalog.testing')).registerReleasedCatalog();
+    expect(fresh.filterCategories('Soniox', (k) => (k === 'providers.soniox.name' ? 'Soniox' : '')).map((c) => c.id)).toEqual(['accounts']);
   });
 });
 

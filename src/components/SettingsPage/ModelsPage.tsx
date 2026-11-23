@@ -17,8 +17,8 @@ import { useNativeModelStore } from '../../stores/nativeModelStore';
 import { isElectron } from '../../utils/environment';
 import { useSegmentationStore, PACK_MODELS, PACK_TOTAL_BYTES } from '../../stores/segmentationStore';
 import { useProviderStore } from '../../stores/providerStore';
-import { storedLocalStages, useLineUpStore, useStoredLocalStages } from '../../stores/lineUpStore';
-import { runOf } from '../../lib/lineup/catalog';
+import { stageProviderIn, storedLocalStages, useLineUpStore, useStoredLocalStages } from '../../stores/lineUpStore';
+import { RUN_STAGES } from '../../lib/lineup/types';
 import { MODEL_MANIFEST, deviceReady, getManifestEntry, type ModelManifestEntry } from '../../lib/local-inference/modelManifest';
 import { wasmCandidates } from '../../lib/local-inference/selection/candidates.wasm';
 import { resolveWasmDirection } from '../../lib/local-inference/selection/resolveWithStages';
@@ -34,7 +34,7 @@ import { computeDeleteNotes } from '../Settings/engine/deleteNotes';
 import { ModelImportModal } from '../Settings/sections/ModelImportModal';
 import { ModelCard } from '../Settings/shared/ModelCard';
 import type { LocalInferenceSettings } from '../../providers/localInference/settings';
-import type { LanguagePair } from '../../lib/provider/types';
+import type { LanguagePair } from '../../lib/run/types';
 
 const MB = 1_048_576;
 const STAGES: Stage[] = ['asr', 'translation', 'tts'];
@@ -97,16 +97,10 @@ export function ModelsPage({ locked, settings, pair }: { locked: boolean; settin
   const packPhase = useSegmentationStore((s) => s.phase);
   const packBytes = useSegmentationStore((s) => s.downloadedBytes);
   const stages = useStoredLocalStages();
-  // Whether sessions run on this computer's engine at all: the stored line-up's service, or before one is stored, the
-  // provider chosen. On another service (Soniox, say) no model here is in use, and deleting one changes no session.
-  const lineUp = useLineUpStore((s) => s.lineUp);
-  const lineUpStored = useLineUpStore((s) => s.stored);
-  const chosen = useProviderStore((s) => s.selected);
-  const runsHere = useMemo(() => {
-    if (!lineUpStored || !lineUp) return chosen === 'local_inference';
-    const run = runOf(lineUp);
-    return run.ok && run.provider === 'local_inference';
-  }, [lineUp, lineUpStored, chosen]);
+  // Whether a session runs any stage on this computer's engine: a stage of the stored line-up, or before one is
+  // stored, the provider that runs. On another service (Soniox, say) no model here is in use, and deleting one
+  // changes no session.
+  const runsHere = useLineUpStore((s) => RUN_STAGES.some((stage) => stageProviderIn(s, stage) === 'local_inference'));
 
   const [asking, setAsking] = useState<string | null>(null);
   const [open, setOpen] = useState<Partial<Record<Stage, boolean>>>({});
@@ -198,7 +192,8 @@ export function ModelsPage({ locked, settings, pair }: { locked: boolean; settin
           errorMessage={errors[m.id]} isSessionActive={locked} isSelected={inUse.has(m.id) && statuses[m.id] === 'downloaded'}
           isCompatible={runnable} compatibilityHint={runnable ? undefined : t('models.page.cannotRun', "This computer can't run it")}
           canDownload={runnable} deviceFeatures={features}
-          onDownload={() => void useModelStore.getState().downloadModel(m.id)}
+          // The store puts a failed download on the card (`downloadErrors`) and then rejects; nothing is left to do with it here.
+          onDownload={() => void useModelStore.getState().downloadModel(m.id).catch(() => {})}
           onCancel={() => useModelStore.getState().cancelDownload(m.id)}
           onDelete={() => setAsking(m.id)}
           onImport={() => setImportTarget(m)} />

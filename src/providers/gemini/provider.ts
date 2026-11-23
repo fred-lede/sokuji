@@ -1,4 +1,6 @@
 import { GeminiIcon } from '../../components/Icons/ProviderIcons';
+import { GEMINI_KEY_STORED_AT } from '../geminiKey';
+import { wholeUnitOf } from '../../lib/plan/wholeUnit';
 import type { Provider } from '../../lib/provider/types';
 import { createGeminiAdapter } from './adapter';
 import { checkGemini } from './check';
@@ -39,28 +41,32 @@ export const geminiProvider: Provider<GeminiSettings, GeminiCredentials, GeminiC
   settings: { key: 'gemini', defaults: GEMINI_DEFAULTS, legacyKeys: GEMINI_LEGACY_KEYS, migrate: migrateGeminiSettings },
   Settings: GeminiSettingsView,
   // The model on every stage, the instructions and model configuration on translation, the voices on speech (mock v19).
-  optionStages: [ALL_STAGES, TL, SP],
+  settingsStages: [ALL_STAGES, TL, SP],
   // The one voice, under each spoken Speech row.
   VoiceSummary: GeminiVoiceSummary,
   // The server's activity-detection knobs: summarized in the Speech section under Auto, drawn on Advanced's Provider tab.
   TurnDetection: { Summary: GeminiTurnDetectionSummary, Controls: GeminiTurnDetectionControls, Help: GeminiTurnDetectionHelp },
 
-  credentials: geminiCredentials,
+  // One Gemini key for Gemini Live and Gemini's text models, kept where it always was (spec 2026-11-22 §2).
+  credentials: { ...geminiCredentials, storedAt: GEMINI_KEY_STORED_AT },
   check: checkGemini,
   // The model list reads the key alone.
   checkReads: [],
 
   languages: geminiLanguages,
 
-  speech: 'optional',
-  // The dialogue models answer typed text; Live Translate ignores it (the owner's live test, 2026-09-30), so it offers
-  // none, the box hidden as on every other continuous interpreter. No model chosen reads as Live Translate, as the offer does.
-  textInput: (s) => !offersTranslate(s),
-  // Parity with the old offer (pause, not Auto): a dialogue turn ends at turnComplete, Live Translate on our own timers.
-  boundaries: () => 'silence',
-  turns: () => ['auto', 'manual'],
+  endToEnd: true,
+  units: [wholeUnitOf<GeminiSettings, GeminiCredentials, GeminiConfig>({
+    speech: 'optional',
+    // The dialogue models answer typed text; Live Translate ignores it (the owner's live test, 2026-09-30), so it offers
+    // none, the box hidden as on every other continuous interpreter. No model chosen reads as Live Translate, as the offer does.
+    textInput: (s) => !offersTranslate(s),
+    // Parity with the old offer (pause, not Auto): a dialogue turn ends at turnComplete, Live Translate on our own timers.
+    boundaries: () => 'silence',
+    turns: () => ['auto', 'manual'],
 
-  build: buildGemini,
-  describe: describeGemini,
-  start: adapter.start,
+    build: buildGemini,
+    describe: describeGemini,
+    start: adapter.start,
+  })],
 };

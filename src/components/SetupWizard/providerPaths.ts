@@ -8,9 +8,11 @@ import type { ProviderType } from '../../types/Provider';
 import type { AnyProvider } from '../../lib/provider/types';
 import { providerIdFromStored } from '../../lib/session/storedSettings';
 import { presentProviders } from '../../providers/registry';
+import { capabilitiesAlone, runsAlone } from '../../lib/plan/wholeUnit';
+import type { UnitCapabilities } from '../../lib/run/types';
 import type { ProviderPath, ScenarioId } from '../../lib/setup/types';
 import { getScenario, providerFitForScenario } from '../../lib/setup/scenarios';
-import type { ProviderFit } from '../../lib/setup/scenarios';
+import type { ProviderFit, ScenarioPreset } from '../../lib/setup/scenarios';
 export { lineUpOf } from './lineUpOf';
 
 export interface ProviderOption {
@@ -24,15 +26,23 @@ export function managedProvider(): ProviderType | null {
   return p ? (p.id as ProviderType) : null;
 }
 
-/** A definition's speech as the old descriptor's `textOnlyCapability`: the word the scenario fit and the pair sentence read. */
-export function textOnlyCapabilityOf(p: Pick<AnyProvider, 'speech'>): 'always' | 'optional' | 'never' {
-  return p.speech === 'always' ? 'never' : p.speech === 'never' ? 'always' : 'optional';
+/** A unit's speech as the old descriptor's `textOnlyCapability`: the word the scenario fit and the pair sentence read. */
+export function textOnlyCapabilityOf(speaking: Pick<UnitCapabilities, 'speech'>): 'always' | 'optional' | 'never' {
+  return speaking.speech === 'always' ? 'never' : speaking.speech === 'never' ? 'always' : 'optional';
 }
 
-/** The registered provider a draft names, or undefined. */
+/** A provider's fit for a scenario: what its units that speak and transcribe say in a run on it alone. */
+function fitOf(p: AnyProvider, preset: ScenarioPreset): ProviderFit {
+  return providerFitForScenario(textOnlyCapabilityOf(capabilitiesAlone(p, 'speech')), preset, capabilitiesAlone(p, 'transcription').faceToFace);
+}
+
+/**
+ * The registered provider a draft names, or undefined: one that runs a session by itself. A provider that only
+ * translates is no answer to the wizard, whatever a record of the retired OpenAI Compatible, whose id it has, says.
+ */
 export function wizardProvider(id: string | null | undefined): AnyProvider | undefined {
   const registryId = providerIdFromStored(id);
-  return registryId === null ? undefined : presentProviders().find((p) => p.id === registryId);
+  return registryId === null ? undefined : presentProviders().find((p) => p.id === registryId && runsAlone(p));
 }
 
 /** The paths the wizard offers: managed first when one is present (Kizuna Soniox), own key once an own-key provider is (Soniox), and offline. */
@@ -47,15 +57,16 @@ export function availablePaths(): ProviderPath[] {
 
 export function providerFits(provider: ProviderType, scenario: ScenarioId): boolean {
   const p = wizardProvider(provider);
-  return p !== undefined && providerFitForScenario(textOnlyCapabilityOf(p), getScenario(scenario), p.faceToFace === true).ok;
+  return p !== undefined && fitOf(p, getScenario(scenario)).ok;
 }
 
-/** The registry's own-key providers, in its order, each with its fit for the scenario — unfit ones greyed with the reason, never hidden. */
+
+/** The registry's own-key providers that can run a session alone, in its order, each with its fit for the scenario — unfit ones greyed with the reason, never hidden. */
 export function ownKeyOptions(scenario: ScenarioId): ProviderOption[] {
   const preset = getScenario(scenario);
   return presentProviders()
-    .filter((p) => p.kind === 'own-key')
-    .map((p) => ({ id: p.id as ProviderType, fit: providerFitForScenario(textOnlyCapabilityOf(p), preset, p.faceToFace === true) }));
+    .filter((p) => p.kind === 'own-key' && runsAlone(p))
+    .map((p) => ({ id: p.id as ProviderType, fit: fitOf(p, preset) }));
 }
 
 /** Every managed provider the build registers, in its order (Kizuna Soniox first, the recommended one), each with its fit for the scenario. */
@@ -63,7 +74,7 @@ export function managedOptions(scenario: ScenarioId): ProviderOption[] {
   const preset = getScenario(scenario);
   return presentProviders()
     .filter((p) => p.kind === 'managed')
-    .map((p) => ({ id: p.id as ProviderType, fit: providerFitForScenario(textOnlyCapabilityOf(p), preset, p.faceToFace === true) }));
+    .map((p) => ({ id: p.id as ProviderType, fit: fitOf(p, preset) }));
 }
 
 /** The first managed option, the recommended one, or null in a build that registers none. */
@@ -88,7 +99,7 @@ export function offlineOptions(): ProviderType[] {
 /** The offline path's fit: its engine (`offlineOptions`) offers no face-to-face. */
 export function offlineFit(scenario: ScenarioId): ProviderFit {
   const p = wizardProvider(offlineOptions()[0]);
-  return p ? providerFitForScenario(textOnlyCapabilityOf(p), getScenario(scenario), p.faceToFace === true) : { ok: true };
+  return p ? fitOf(p, getScenario(scenario)) : { ok: true };
 }
 
 /** Whether a stored setup's path and provider are still on offer, so a Help

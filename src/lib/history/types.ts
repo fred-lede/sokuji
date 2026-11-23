@@ -3,12 +3,15 @@
 // The shapes that cross the History bridge (electron/history-store.js and electron/history-ipc.js). Times inside
 // a record are milliseconds on the record's clock; wall-clock times are epoch milliseconds.
 import type { Languages, LegName, Notice, Segment } from '../conversation/types';
+import type { StageIds } from '../lineup/types';
 
-/** The services a record ran on: what a run reports today, and the line-up's stages when there is one. */
+/** The services a record ran on: what a run reports today, and the line-up id that served each stage. */
 export interface HistoryServices {
+  /** The transcription provider's id: the record's one provider where one id is asked for. */
   provider: string;
   models: Record<string, string>;
-  stages?: Record<string, { provider: string; ability: string }>;
+  /** Absent from a record written before records named them: read through `recordStages`, never directly. */
+  stages?: StageIds;
   /** An imported file's: what its transcription was asked for, kept even when that transcription failed. */
   options?: FileTranscriptionOptions;
 }
@@ -236,6 +239,21 @@ export interface HistorySentence {
   timeKind: HistoryTimeKind;
   /** A file transcript's translation of what the service translated starting in this sentence; null where none began, and in a session's. */
   translation: string | null;
+  /** What was heard, when the text was changed by hand (design §5.1, §5.2); null when it reads as heard. */
+  heard: string | null;
+}
+
+/** A fix of a misheard word in one transcript (design §5.1): newest first in the page's list. */
+export interface HistoryCorrection {
+  id: number;
+  from: string;
+  to: string;
+  /** The sentences it changed. */
+  sentences: number[];
+  /** The notes version it changed too, or null. */
+  notesId: number | null;
+  createdAt: number;
+  revertedAt: number | null;
 }
 
 export interface HistorySpeaker {
@@ -246,7 +264,11 @@ export interface HistorySpeaker {
 }
 
 export type HistoryNotesWriter =
-  | { kind: 'sokuji'; promptVersion: number | string; model: string }
+  /**
+   * `service`: the line-up's notes service that wrote them (`kizunaai_openai`, `openai`, `gemini_text`,
+   * `openai_compatible`; text models, part C). Absent in versions written before it was kept.
+   */
+  | { kind: 'sokuji'; promptVersion: number | string; model: string; service?: string }
   | { kind: 'service'; name: string; version: string };
 
 export interface HistoryNotesBody {
@@ -282,6 +304,8 @@ export interface HistoryNotes extends HistoryNotesRow {
   recordId: string;
   requestIds: string[];
   body: HistoryNotesBody | null;
+  /** When the version was last changed by hand (an edit, or a fix of words in it); null when never (design P1). */
+  editedAt: number | null;
 }
 
 export type HistorySearchHit =

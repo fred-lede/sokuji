@@ -5,29 +5,37 @@ import { createKizunaLease, SESSION_KEY_TIMEOUT_MS } from '../../providers/sonio
 import { SONIOX_DEFAULTS } from '../../providers/soniox/settings';
 import { createVirtualClock } from '../contract/clock';
 import type { LegName } from '../conversation/types';
+import { accountOf } from '../plan/read';
+import { shapeWith, stubSpeechUnit, withWhole, textAndSpeechPlan, type StubCalls } from '../plan/testing';
+import type { PlannedUnit } from '../plan/types';
+import type { WholeUnitParts } from '../plan/wholeUnit';
 import type { AnyProvider } from '../provider/types';
-import { fakeProvider } from '../../providers/fake/provider';
+import { buildFake, FAKE_WHOLE, fakeProvider, startFake } from '../../providers/fake/provider';
 import { fakeScript } from '../../providers/fake/scripts';
 import { createFakeSource, type FakeSource } from '../../providers/fake/source';
 import { FAKE_DEFAULTS } from '../../providers/fake/settings';
 import { DEGRADED_DEDUPE_MS } from '../conversation/Conversation';
-import type { FramePort } from './ports';
+import { fakeLocalModels } from '../local-inference/selection/localModels.testing';
+import type { FramePort, RunnerDeps } from './ports';
 import { createRunner } from './runner';
 import { SourceOpenError, type Source } from './source';
-import type { LeaseContext, RunNotice, RunShape, SessionHooks } from './types';
+import type { RunEnd, RunShape } from './types';
+import type { LeaseContext, RunNotice, SessionHooks } from '../run/types';
+
+// Who serves each stage: every event that names the run's provider carries it; here one provider serves all three.
+const STAGES = { transcription: 'fake', translation: 'fake', speech: 'fake' };
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function withHooks(session: SessionHooks<unknown, unknown, unknown>, patch: Partial<AnyProvider> = {}): AnyProvider {
-  return { ...fakeProvider, ...patch, session } as AnyProvider;
+function withHooks(session: SessionHooks<unknown, unknown, unknown, AnyProvider>, patch: Partial<WholeUnitParts> = {}): AnyProvider {
+  return withWhole(fakeProvider, FAKE_WHOLE, { ...patch, session });
 }
 
-function setup(provider: AnyProvider, legs: RunShape['legs'] = ['speaker'], openSource?: (leg: LegName) => Source, track: (event: string, props?: unknown) => void = () => {}, frames?: FramePort) {
+function setup(provider: AnyProvider, legs: RunShape['legs'] = ['speaker'], openSource?: (leg: LegName) => Source, track: (event: string, props?: unknown) => void = () => {}, frames?: FramePort, deps: Partial<RunnerDeps> = {}) {
   const clock = createVirtualClock(0);
   const sources: FakeSource[] = [];
   const persistIfUnchanged = vi.fn();
-  const shape: RunShape = {
-    provider,
+  const shape: RunShape = shapeWith(provider, {
     settings: FAKE_DEFAULTS,
     credentials: { apiKey: '' },
     pair: { source: 'en', target: 'ja' },
@@ -42,7 +50,7 @@ function setup(provider: AnyProvider, legs: RunShape['legs'] = ['speaker'], open
       segmentation: { mode: 'off', sentencesPerRow: 0 },
     },
     auth: { signedIn: false, getToken: async () => null },
-  };
+  });
   const runner = createRunner({
     clock,
     platform: 'electron',
@@ -55,6 +63,7 @@ function setup(provider: AnyProvider, legs: RunShape['legs'] = ['speaker'], open
     frames,
     newSessionId: () => 'run1',
     timeoutMs: 1000,
+    ...deps,
   });
   return { clock, runner, sources, persistIfUnchanged, shape };
 }
@@ -71,7 +80,7 @@ describe('runner — prepare', () => {
     const provider = withHooks({ prepare: async () => ({ persist: { script: 'long' } }) });
     const { runner, persistIfUnchanged, shape } = setup(provider);
     await runner.start();
-    expect(persistIfUnchanged).toHaveBeenCalledWith(provider, shape.settings, { script: 'long' });
+    expect(persistIfUnchanged).toHaveBeenCalledWith(provider, accountOf(shape, provider).settings, { script: 'long' });
   });
 
   it("records prepare's notice on the first leg", async () => {
@@ -93,7 +102,7 @@ describe('runner — prepare', () => {
     await runner.start();
     clock.advance(600);
     expect(runner.conversation.snapshot()[0].segments[0].text).toBe('今日は');
-    expect(persistIfUnchanged).toHaveBeenCalledWith(provider, shape.settings, { script: 'long' });
+    expect(persistIfUnchanged).toHaveBeenCalledWith(provider, accountOf(shape, provider).settings, { script: 'long' });
   });
 });
 
@@ -102,7 +111,24 @@ describe('runner — admit', () => {
     const admit = vi.fn(() => true as const);
     const { runner } = setup(withHooks({ admit }), ['speaker', 'participant']);
     await runner.start();
-    expect(admit).toHaveBeenCalledWith({ speaker: expect.objectContaining({ script: expect.anything() }), participant: expect.objectContaining({ script: expect.anything() }) });
+    expect(admit).toHaveBeenCalledWith({ speaker: expect.objectContaining({ script: expect.anything() }), participant: expect.objectContaining({ script: expect.anything() }) }, expect.anything());
+  });
+
+  it("hands admit what the builders of its unit were handed, this device's local models among it", async () => {
+    const admit = vi.fn(() => true as const);
+    const models = fakeLocalModels();
+    await setup(withHooks({ admit }), ['speaker', 'participant'], undefined, undefined, undefined, { localModels: models }).runner.start();
+    expect(admit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ models: [], localModels: models }));
+  });
+
+  it("hands every builder this device's local models, and none when the runner has none", async () => {
+    const build = vi.fn(buildFake);
+    const models = fakeLocalModels();
+    await setup(withHooks({}, { build }), ['speaker'], undefined, undefined, undefined, { localModels: models }).runner.start();
+    expect(build.mock.calls[0][2].localModels).toBe(models);
+    build.mockClear();
+    await setup(withHooks({}, { build })).runner.start();
+    expect(build.mock.calls[0][2]).not.toHaveProperty('localModels');
   });
 
   it('refuses a start admit refuses, opening nothing', async () => {
@@ -114,9 +140,9 @@ describe('runner — admit', () => {
 
   it('starts each leg admit answers for with its config in place of the one built, the other leg as built', async () => {
     const started: Array<{ source: string; script: unknown }> = [];
-    const start: AnyProvider['start'] = (request, events) => {
+    const start: WholeUnitParts['start'] = (request, events) => {
       started.push({ source: request.context.direction.source, script: (request.config as { script: unknown }).script });
-      return fakeProvider.start(request as never, events);
+      return startFake(request as never, events);
     };
     const admit = (configs: Partial<Record<LegName, unknown>>) => ({ configs: { participant: { ...(configs.participant as object), script: fakeScript('cjk') } } });
     const { runner } = setup(withHooks({ admit }, { start }), ['speaker', 'participant']);
@@ -214,7 +240,7 @@ describe('runner — acquire', () => {
         async start(request: StartRequest<unknown, unknown>, events: AdapterEvents) {
           const leg = request.context.direction.source === 'en' ? 'speaker' : 'participant';
           seen[leg] = request.credentials;
-          const inner = await fakeProvider.start(request as StartRequest<never, never>, events);
+          const inner = await startFake(request as StartRequest<never, never>, events);
           return { ...inner, info: inner.info, appendAudio: () => {}, appendText: () => {}, beginTurn: () => {}, endTurn: () => {}, cancelTurn: () => {},
             stop: async () => { order.push(`${leg} closed`); await inner.stop(); } } as AdapterSession;
         },
@@ -296,6 +322,27 @@ describe('runner — acquire', () => {
     expect(release).toHaveBeenCalledTimes(1);
   });
 
+  it("reads every leg's credentials from the lease before any leg starts: one it cannot give fails the start, naming no leg", async () => {
+    const start = vi.fn();
+    const provider = withHooks(
+      // The first leg's credentials are there, the second's are not: a run that read each leg's just before
+      // starting it would have started the first by now.
+      {
+        acquire: async () => ({
+          credentials: (leg: LegName) => { if (leg === 'participant') throw new Error('no key for this leg'); return {}; },
+          release: async () => {},
+        }),
+      },
+      { start },
+    );
+    const { runner } = setup(provider, ['speaker', 'participant']);
+    await runner.start();
+    expect(start).not.toHaveBeenCalled();
+    const lastEnd = (runner.state.getState() as { lastEnd?: RunEnd }).lastEnd;
+    expect(lastEnd).toMatchObject({ reason: 'start-failed', notice: { code: 'start_failed', message: 'no key for this leg' } });
+    expect(lastEnd?.notice).not.toHaveProperty('leg');
+  });
+
   it("hands acquire the run's clock", async () => {
     let seen: unknown;
     const provider = withHooks({
@@ -313,8 +360,8 @@ describe('runner — acquire', () => {
 describe('runner — startBoth (D23)', () => {
   it('hands both legs to startBoth at once, each on its own source', async () => {
     const startBoth = vi.fn(async (requests: Record<'speaker' | 'participant', StartRequest<unknown, unknown>>, events: Record<'speaker' | 'participant', AdapterEvents>) => ({
-      speaker: await fakeProvider.start(requests.speaker as StartRequest<never, never>, events.speaker),
-      participant: await fakeProvider.start(requests.participant as StartRequest<never, never>, events.participant),
+      speaker: await startFake(requests.speaker as StartRequest<never, never>, events.speaker),
+      participant: await startFake(requests.participant as StartRequest<never, never>, events.participant),
     }));
     const { runner, sources, clock } = setup(withHooks({ startBoth }), ['speaker', 'participant']);
     await runner.start();
@@ -323,6 +370,30 @@ describe('runner — startBoth (D23)', () => {
     expect(runner.state.getState()).toMatchObject({ phase: 'running', legs: { speaker: 'live', participant: 'live' } });
     clock.advance(600);
     expect(runner.conversation.snapshot().map((l) => l.segments.length)).toEqual([1, 1]);
+  });
+
+  it('a plan of a text unit and a speech unit starts both legs through its text provider\'s startBoth, once, and each speaking leg gets its voice', async () => {
+    const startBoth = vi.fn(async (requests: Record<'speaker' | 'participant', StartRequest<unknown, unknown>>, events: Record<'speaker' | 'participant', AdapterEvents>) => ({
+      speaker: await startFake(requests.speaker as StartRequest<never, never>, events.speaker),
+      participant: await startFake(requests.participant as StartRequest<never, never>, events.participant),
+    }));
+    const provider = withHooks({ startBoth });
+    const { runner, sources, clock, shape } = setup(provider, ['speaker', 'participant']);
+    const calls: StubCalls = [];
+    const voice = stubSpeechUnit(calls, { answers: true, provider: { credentials: { fields: () => [], read: () => ({ key: 'voice' }) } } });
+    const text: PlannedUnit = { ...shape.plan.units[0], stages: ['transcription', 'translation'] };
+    Object.assign(shape, { plan: textAndSpeechPlan(text, voice.planned), accounts: { ...shape.accounts, [voice.planned.provider.id]: { settings: {}, credentials: {} } } });
+    await runner.start();
+    expect(startBoth).toHaveBeenCalledTimes(1);
+    expect(sources).toHaveLength(2);
+    expect(runner.state.getState()).toMatchObject({ phase: 'running', legs: { speaker: 'live', participant: 'live' } });
+    // The text sessions are asked for no speech; the speaker's leg speaks, so it alone has a voice.
+    expect(startBoth.mock.calls[0][0].speaker.context.speech).toBe(false);
+    expect(voice.voices.map((v) => v.request.leg)).toEqual(['speaker']);
+    clock.advance(600);
+    expect(runner.conversation.snapshot().map((l) => l.segments.length)).toEqual([1, 1]);
+    await runner.stop();
+    expect(calls.map((c) => c[0])).toContain('voice.close');
   });
 
   it('opens a single leg the ordinary way', async () => {
@@ -363,8 +434,8 @@ describe('runner — startBoth (D23)', () => {
     const startBoth = vi.fn(async (requests: Record<'speaker' | 'participant', StartRequest<unknown, unknown>>, events: Record<'speaker' | 'participant', AdapterEvents>) => {
       requestsSeen = requests;
       return {
-        speaker: await fakeProvider.start(requests.speaker as StartRequest<never, never>, events.speaker),
-        participant: await fakeProvider.start(requests.participant as StartRequest<never, never>, events.participant),
+        speaker: await startFake(requests.speaker as StartRequest<never, never>, events.speaker),
+        participant: await startFake(requests.participant as StartRequest<never, never>, events.participant),
       };
     });
     const { runner } = setup(
@@ -384,10 +455,10 @@ describe('runner — startBoth (D23)', () => {
   it('a leg that reports reconnecting before startBoth settles is shown reconnecting, then live on its reconnected', async () => {
     let fast!: AdapterEvents;
     const startBoth = vi.fn(async (requests: Record<'speaker' | 'participant', StartRequest<unknown, unknown>>, events: Record<'speaker' | 'participant', AdapterEvents>) => {
-      const speaker = await fakeProvider.start(requests.speaker as StartRequest<never, never>, events.speaker);
+      const speaker = await startFake(requests.speaker as StartRequest<never, never>, events.speaker);
       fast = events.speaker;
       fast.reconnecting();
-      const participant = await fakeProvider.start(requests.participant as StartRequest<never, never>, events.participant);
+      const participant = await startFake(requests.participant as StartRequest<never, never>, events.participant);
       return { speaker, participant };
     });
     const { runner } = setup(withHooks({ startBoth }), ['speaker', 'participant']);
@@ -400,7 +471,7 @@ describe('runner — startBoth (D23)', () => {
   it("a leg that fails before startBoth settles ends the run once: its own notice and api_error, no start failure", async () => {
     const track = vi.fn();
     const startBoth = vi.fn(async (requests: Record<'speaker' | 'participant', StartRequest<unknown, unknown>>, events: Record<'speaker' | 'participant', AdapterEvents>) => {
-      const speaker = await fakeProvider.start(requests.speaker as StartRequest<never, never>, events.speaker);
+      const speaker = await startFake(requests.speaker as StartRequest<never, never>, events.speaker);
       // The fast leg's server refuses the key while the slow leg still opens.
       events.speaker.failed({ code: 'auth', message: '[Soniox 401] Invalid API key' });
       const signal = requests.participant.signal;
@@ -445,7 +516,7 @@ describe('runner — a lease after the sources (Stage 2 Kizuna Soniox, rulings 7
       {
         async start(request: StartRequest<unknown, unknown>, events: AdapterEvents) {
           order.push('start');
-          return fakeProvider.start(request as StartRequest<never, never>, events);
+          return startFake(request as StartRequest<never, never>, events);
         },
       },
     );
@@ -462,12 +533,12 @@ describe('runner — a lease after the sources (Stage 2 Kizuna Soniox, rulings 7
     }, track);
     await runner.start();
     const apiErrors = track.mock.calls.filter(([event]) => event === 'api_error').map(([, props]) => props);
-    expect(apiErrors).toEqual([{ provider: 'fake', error_message: 'The microphone is in use by 1 other application (NotReadableError).', error_code: 'mic_in_use', error_type: 'device', channel: 'speaker' }]);
+    expect(apiErrors).toEqual([{ provider: 'fake', stages: STAGES, error_message: 'The microphone is in use by 1 other application (NotReadableError).', error_code: 'mic_in_use', error_type: 'device', channel: 'speaker' }]);
   });
 
   it('an adapter that fails to start is not a device error', async () => {
     const track = vi.fn();
-    const provider = { ...fakeProvider, start: async () => { throw new AdapterStartError('HTTP 500', 'server'); } } as AnyProvider;
+    const provider = withWhole(fakeProvider, FAKE_WHOLE, { start: async () => { throw new AdapterStartError('HTTP 500', 'server'); } });
     const { runner } = setup(provider, ['speaker'], undefined, track);
     await runner.start();
     const apiErrors = track.mock.calls.filter(([event]) => event === 'api_error').map(([, props]) => props);
@@ -491,7 +562,7 @@ describe('runner — a lease after the sources (Stage 2 Kizuna Soniox, rulings 7
 
   it('a refused lease fails the start with its code, starts no adapter, and leaves the last conversation on screen', async () => {
     let refuse = false;
-    const start = vi.fn((request: StartRequest<unknown, unknown>, events: AdapterEvents) => fakeProvider.start(request as StartRequest<never, never>, events));
+    const start = vi.fn((request: StartRequest<unknown, unknown>, events: AdapterEvents) => startFake(request as StartRequest<never, never>, events));
     const provider = withHooks(
       { acquire: async () => { if (refuse) throw new AdapterStartError('no balance', 'insufficient_balance'); return lease(); } },
       { start },
@@ -513,7 +584,7 @@ describe('runner — a lease after the sources (Stage 2 Kizuna Soniox, rulings 7
     expect(runner.conversation.snapshot()).toEqual(before);
     // Ruling 8: a refused lease reaches api_error beside error_occurred, as the old onConnectFailed tracked every connect failure.
     expect(track).toHaveBeenCalledWith('error_occurred', expect.objectContaining({ error_type: 'session_start', provider: 'fake' }));
-    expect(track).toHaveBeenCalledWith('api_error', { provider: 'fake', error_message: 'no balance', error_code: 'insufficient_balance', error_type: 'server', channel: 'speaker' });
+    expect(track).toHaveBeenCalledWith('api_error', { provider: 'fake', stages: STAGES, error_message: 'no balance', error_code: 'insufficient_balance', error_type: 'server', channel: 'speaker' });
   });
 
   it("files a lease's frames under the first leg", async () => {
@@ -553,7 +624,7 @@ describe('runner — a lease after the sources (Stage 2 Kizuna Soniox, rulings 7
       {
         async start(request: StartRequest<unknown, unknown>, e: AdapterEvents) {
           events = e;
-          return fakeProvider.start(request as StartRequest<never, never>, e);
+          return startFake(request as StartRequest<never, never>, e);
         },
       },
     );
@@ -584,7 +655,7 @@ describe('runner — a lease after the sources (Stage 2 Kizuna Soniox, rulings 7
     expect(runner.state.getState()).toMatchObject({ phase: 'idle', lastEnd: { reason: 'lease-ended', notice: { code: 'budget_exhausted' } } });
     // The old client's props (`ManagedSonioxSession.ts:166-173`): the code, a stable English message, the leg that announced it.
     expect(track.mock.calls.filter(([event]) => event === 'api_error')).toEqual([
-      ['api_error', { provider: 'fake', error_message: 'Session budget exhausted', error_code: 'budget_exhausted', error_type: 'server', channel: 'speaker' }],
+      ['api_error', { provider: 'fake', stages: STAGES, error_message: 'Session budget exhausted', error_code: 'budget_exhausted', error_type: 'server', channel: 'speaker' }],
     ]);
   });
 
@@ -605,7 +676,7 @@ describe('runner — a lease after the sources (Stage 2 Kizuna Soniox, rulings 7
     const provider = withHooks({}, {
       async start(request: StartRequest<unknown, unknown>, e: AdapterEvents) {
         events = e;
-        return fakeProvider.start(request as StartRequest<never, never>, e);
+        return startFake(request as StartRequest<never, never>, e);
       },
     });
     const track = vi.fn();
@@ -613,7 +684,7 @@ describe('runner — a lease after the sources (Stage 2 Kizuna Soniox, rulings 7
     await runner.start();
     const apiErrors = () => track.mock.calls.filter(([event]) => event === 'api_error').map(([, props]) => props);
     events.degraded({ code: 'tts_stopped', message: 'Soniox TTS 408: Request timeout', reason: 'tts_408' });
-    expect(apiErrors()).toEqual([{ provider: 'fake', error_message: 'Soniox TTS 408: Request timeout', error_code: 'tts_408', error_type: 'server', channel: 'speaker' }]);
+    expect(apiErrors()).toEqual([{ provider: 'fake', stages: STAGES, error_message: 'Soniox TTS 408: Request timeout', error_code: 'tts_408', error_type: 'server', channel: 'speaker' }]);
     // The same code inside L1's window is the same episode to the user: not tracked again.
     events.degraded({ code: 'tts_stopped', message: 'Soniox TTS 400: Invalid voice', reason: 'tts_400' });
     expect(apiErrors()).toHaveLength(1);
@@ -622,7 +693,7 @@ describe('runner — a lease after the sources (Stage 2 Kizuna Soniox, rulings 7
     expect(apiErrors()).toHaveLength(2);
     // No reason: the code is the analytics code (LocalInference's, the adapter's own `tts_degraded`).
     events.degraded({ code: 'tts_degraded', message: 'No TTS key was issued for this leg: it runs text-only.' });
-    expect(apiErrors()[2]).toEqual({ provider: 'fake', error_message: 'No TTS key was issued for this leg: it runs text-only.', error_code: 'tts_degraded', error_type: 'server', channel: 'speaker' });
+    expect(apiErrors()[2]).toEqual({ provider: 'fake', stages: STAGES, error_message: 'No TTS key was issued for this leg: it runs text-only.', error_code: 'tts_degraded', error_type: 'server', channel: 'speaker' });
   });
 
   it("keys the degradation window per leg, as L1's is: the same code on the other leg is its own episode", async () => {
@@ -630,7 +701,7 @@ describe('runner — a lease after the sources (Stage 2 Kizuna Soniox, rulings 7
     const provider = withHooks({}, {
       async start(request: StartRequest<unknown, unknown>, e: AdapterEvents) {
         events[request.context.direction.source === 'en' ? 'speaker' : 'participant'] = e;
-        return fakeProvider.start(request as StartRequest<never, never>, e);
+        return startFake(request as StartRequest<never, never>, e);
       },
     });
     const track = vi.fn();
@@ -657,7 +728,7 @@ describe('runner — a lease after the sources (Stage 2 Kizuna Soniox, rulings 7
     const start = async (request: StartRequest<unknown, unknown>, events: AdapterEvents): Promise<AdapterSession> => {
       const leg: LegName = request.context.direction.source === 'en' ? 'speaker' : 'participant';
       if (leg === o.failing) throw new Error(`The ${leg} adapter refused to start.`);
-      const inner = await fakeProvider.start(request as StartRequest<never, never>, events);
+      const inner = await startFake(request as StartRequest<never, never>, events);
       return {
         info: inner.info, appendAudio: () => {}, appendText: () => {}, beginTurn: () => {}, endTurn: () => {}, cancelTurn: () => {},
         stop: async () => { order.push(`${leg} session`); await inner.stop(); },
@@ -759,8 +830,8 @@ describe('runner — a lease after the sources (Stage 2 Kizuna Soniox, rulings 7
 
   it("a startBoth provider keeps the last conversation when a source fails (choice 3's stated departure)", async () => {
     const startBoth = vi.fn(async (requests: Record<'speaker' | 'participant', StartRequest<unknown, unknown>>, events: Record<'speaker' | 'participant', AdapterEvents>) => ({
-      speaker: await fakeProvider.start(requests.speaker as StartRequest<never, never>, events.speaker),
-      participant: await fakeProvider.start(requests.participant as StartRequest<never, never>, events.participant),
+      speaker: await startFake(requests.speaker as StartRequest<never, never>, events.speaker),
+      participant: await startFake(requests.participant as StartRequest<never, never>, events.participant),
     }));
     const { before, after } = await failingRestart(withHooks({ startBoth }));
     expect(after).toEqual(before);

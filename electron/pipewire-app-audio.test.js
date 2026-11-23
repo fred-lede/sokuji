@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
   parseAppStreams,
   resolvePortIds,
@@ -8,6 +8,14 @@ import {
   CAPTURE_SINK_DESCRIPTION,
 } from './pipewire-app-audio.js';
 import { makeSelfIdentity } from './own-app-source.js';
+
+// Every listAppSources call names the running app's identity. Left out, it
+// defaults to currentSelfIdentity(), whose require('electron') downloads the
+// Electron binary when it is missing (CI's `npm ci` does not run its install
+// script): a network fetch inside a unit test, which timed out
+// 'prefers the window title over the bare application name' on CI. Outside
+// Electron this is the identity it would return.
+const SELF = makeSelfIdentity();
 
 // Shapes copied from a real `pw-dump` on PipeWire 1.x.
 const NODE_STREAM = {
@@ -157,8 +165,9 @@ function fakeExec(calls, { dump = FULL_DUMP, moduleId = '536870913', stdout } = 
 // them should sit through it.
 const noWait = async () => {};
 
-// The module holds captureModuleId in module scope; release it between tests.
-beforeEach(async () => { await disconnectAppSource({ exec: async () => ({ stdout: '' }) }); });
+// The module holds the tap (its module ids and its watch) in module scope;
+// release it after each test, the last one's included.
+afterEach(async () => { await disconnectAppSource({ exec: async () => ({ stdout: '' }) }); });
 
 describe('connectAppSource', () => {
   it('creates the null sink and links every channel pair by numeric id', async () => {
@@ -482,6 +491,108 @@ describe('the remapped source is bound to the capture sink, not the default inpu
   });
 });
 
+// #617: the tap linked only the streams its application had when it started.
+// A tab closed and another opened is a new stream node, often under the id
+// PipeWire just freed (seen on PipeWire 1.0.5), and nothing linked it: the
+// session recorded silence until it was stopped.
+describe('a tap follows its application while it lives (#617)', () => {
+  const tab = (nodeId, [left, right]) => [
+    { ...NODE_STREAM, id: nodeId },
+    port(left, nodeId, 'output', 'output_FL'),
+    port(right, nodeId, 'output', 'output_FR'),
+  ];
+  // FULL_DUMP with the application's stream (node 205, ports 91/55) gone.
+  const NO_STREAM = FULL_DUMP.filter((o) => o.id !== 205 && o.info?.props?.['node.id'] !== 205);
+
+  async function tapped({ isAlive = () => true } = {}) {
+    const t = { calls: [], graph: FULL_DUMP, onLost: vi.fn(), cleared: 0, look: null };
+    t.exec = async (cmd) => {
+      t.calls.push(cmd);
+      if (cmd.startsWith('pw-dump')) return { stdout: JSON.stringify(t.graph) };
+      if (cmd.includes('load-module')) return { stdout: '536870913\n' };
+      return { stdout: '' };
+    };
+    const timers = { setInterval: (fn) => { t.look = fn; return 1; }, clearInterval: () => { t.cleared += 1; } };
+    const r = await connectAppSource('app:pid:4242', { exec: t.exec, delay: noWait, timers, isAlive, onLost: t.onLost });
+    expect(r.success).toBe(true);
+    t.calls.length = 0;
+    return t;
+  }
+
+  it('links a stream the application opened after the tap started, under a reused node id', async () => {
+    const t = await tapped();
+    t.graph = [...NO_STREAM, ...tab(205, [95, 96])];
+    await t.look();
+    expect(t.calls).toContain('pw-link 95 153');
+    expect(t.calls).toContain('pw-link 96 142');
+  });
+
+  it('leaves the streams that already feed the tap alone', async () => {
+    const t = await tapped();
+    t.graph = [...FULL_DUMP, link(1, 91, 153), link(2, 55, 142)];
+    await t.look();
+    expect(t.calls.filter((c) => c.startsWith('pw-link'))).toEqual([]);
+  });
+
+  it('waits through a spell with no stream while the application runs, then links the next one', async () => {
+    const t = await tapped();
+    t.graph = NO_STREAM; // the last tab closed
+    await t.look();
+    expect(t.onLost).not.toHaveBeenCalled();
+    t.graph = [...NO_STREAM, ...tab(207, [97, 98])];
+    await t.look();
+    expect(t.calls).toContain('pw-link 97 153');
+  });
+
+  it('reports the application gone, once, when it quit, and stops looking', async () => {
+    const t = await tapped({ isAlive: () => false });
+    t.graph = NO_STREAM;
+    await t.look();
+    expect(t.onLost).toHaveBeenCalledTimes(1);
+    expect(t.cleared).toBe(1);
+    await t.look(); // a look already due when it stopped
+    expect(t.onLost).toHaveBeenCalledTimes(1);
+  });
+
+  // The main process treats an unhandled rejection as fatal and quits (main.js), so a look that fails in a way
+  // nobody foresaw is logged, never thrown: it must not end a meeting.
+  it('a look that fails is logged, not thrown, so it can never quit the app', async () => {
+    const t = await tapped({ isAlive: () => false });
+    t.onLost.mockImplementation(() => { throw new Error('the window is gone'); });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    t.graph = NO_STREAM;
+    await expect(t.look()).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('[PipeWire]'), 'the window is gone');
+    warn.mockRestore();
+  });
+
+  // Review on #866: the renderer must hear that the application quit, so a report that fails is tried again on the
+  // next look instead of the watch stopping without it.
+  it('keeps looking until the report that the application quit goes through', async () => {
+    const t = await tapped({ isAlive: () => false });
+    t.onLost.mockImplementationOnce(() => { throw new Error('the window is busy'); });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    t.graph = NO_STREAM;
+    await t.look();
+    expect(t.cleared).toBe(0);
+    await t.look();
+    expect(t.onLost).toHaveBeenCalledTimes(2);
+    expect(t.cleared).toBe(1);
+    await t.look();
+    expect(t.onLost).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  it('stops looking when the tap is disconnected', async () => {
+    const t = await tapped();
+    await disconnectAppSource({ exec: t.exec });
+    expect(t.cleared).toBe(1);
+    t.calls.length = 0;
+    await t.look();
+    expect(t.calls).toEqual([]);
+  });
+});
+
 describe('disconnectAppSource', () => {
   it('unloads the module recorded by connect and is idempotent', async () => {
     const calls = [];
@@ -505,7 +616,7 @@ describe('listAppSources', () => {
   it('prefers the window title over the bare application name', async () => {
     // PipeWire reports "Chromium"/"Playback" for every browser window alike.
     const windowTitles = async () => new Map([[4242, 'YouTube - Chromium']]);
-    const r = await listAppSources({ exec: fakeExec([]), windowTitles });
+    const r = await listAppSources({ selfIdentity: SELF, exec: fakeExec([]), windowTitles });
     // The window title labels the row, but the binary is what identifies the
     // application next launch - titles change with whatever it is showing.
     expect(r).toEqual([{ deviceId: 'app:pid:4242', label: 'YouTube - Chromium', appKey: 'chromium' }]);
@@ -516,25 +627,25 @@ describe('listAppSources', () => {
     // trimming here would throw that information away.
     const long = 'x'.repeat(120);
     const windowTitles = async () => new Map([[4242, long]]);
-    const [row] = await listAppSources({ exec: fakeExec([]), windowTitles });
+    const [row] = await listAppSources({ selfIdentity: SELF, exec: fakeExec([]), windowTitles });
     expect(row.label).toBe(long);
   });
 
   it('keeps the application name when no window matches', async () => {
     // Wayland, no xprop, or a process with no window at all.
-    const r = await listAppSources({ exec: fakeExec([]), windowTitles: noTitles });
+    const r = await listAppSources({ selfIdentity: SELF, exec: fakeExec([]), windowTitles: noTitles });
     expect(r).toEqual([{ deviceId: 'app:pid:4242', label: 'Chromium', appKey: 'chromium' }]);
   });
 
   it('keeps the application name when title lookup throws', async () => {
     const boom = async () => { throw new Error('xprop exploded'); };
-    const r = await listAppSources({ exec: fakeExec([]), windowTitles: boom });
+    const r = await listAppSources({ selfIdentity: SELF, exec: fakeExec([]), windowTitles: boom });
     expect(r).toEqual([{ deviceId: 'app:pid:4242', label: 'Chromium', appKey: 'chromium' }]);
   });
 
   it('returns only playback streams, projected to {deviceId,label}', async () => {
     // The capture sink in FULL_DUMP is an Audio/Sink, so it must not be listed.
-    expect(await listAppSources({ exec: fakeExec([]), windowTitles: noTitles }))
+    expect(await listAppSources({ selfIdentity: SELF, exec: fakeExec([]), windowTitles: noTitles }))
       .toEqual([{ deviceId: 'app:pid:4242', label: 'Chromium', appKey: 'chromium' }]);
   });
 
@@ -581,13 +692,13 @@ describe('listAppSources', () => {
       type: 'PipeWire:Interface:Node',
       info: { props: { 'media.class': 'Stream/Output/Audio', 'application.name': CAPTURE_SINK_DESCRIPTION } },
     };
-    const sources = await listAppSources({ exec: fakeExec([], { dump: [...FULL_DUMP, leaked] }), windowTitles: noTitles });
+    const sources = await listAppSources({ selfIdentity: SELF, exec: fakeExec([], { dump: [...FULL_DUMP, leaked] }), windowTitles: noTitles });
     expect(sources.map((s) => s.label)).toEqual(['Chromium']);
   });
 
   it('returns an empty array when pw-dump is unavailable', async () => {
     const exec = async () => { throw new Error('ENOENT'); };
-    expect(await listAppSources({ exec, windowTitles: noTitles })).toEqual([]);
+    expect(await listAppSources({ selfIdentity: SELF, exec, windowTitles: noTitles })).toEqual([]);
   });
 });
 
@@ -603,36 +714,36 @@ describe('pw-dump output that also reports removals', () => {
 
   it('lists the sources when a removal follows the graph', async () => {
     const exec = fakeExec([], { stdout: pwDumpOutput(FULL_DUMP, removedClient) });
-    expect(await listAppSources({ exec, windowTitles: noTitles }))
+    expect(await listAppSources({ selfIdentity: SELF, exec, windowTitles: noTitles }))
       .toEqual([{ deviceId: 'app:pid:4242', label: 'Chromium', appKey: 'chromium' }]);
   });
 
   it('lists the sources when a removal precedes the graph', async () => {
     const exec = fakeExec([], { stdout: pwDumpOutput(removedClient, FULL_DUMP) });
-    expect(await listAppSources({ exec, windowTitles: noTitles }))
+    expect(await listAppSources({ selfIdentity: SELF, exec, windowTitles: noTitles }))
       .toEqual([{ deviceId: 'app:pid:4242', label: 'Chromium', appKey: 'chromium' }]);
   });
 
   it('drops a stream removed after the graph was printed', async () => {
     const exec = fakeExec([], { stdout: pwDumpOutput(FULL_DUMP, [{ id: 205, info: null }]) });
-    expect(await listAppSources({ exec, windowTitles: noTitles })).toEqual([]);
+    expect(await listAppSources({ selfIdentity: SELF, exec, windowTitles: noTitles })).toEqual([]);
   });
 
   it('keeps the object that reuses an id removed before the graph', async () => {
     // PipeWire hands a freed id to the next object, so the removal printed
     // first is of an earlier object, not of the stream the graph shows.
     const exec = fakeExec([], { stdout: pwDumpOutput([{ id: 205, info: null }], FULL_DUMP) });
-    expect((await listAppSources({ exec, windowTitles: noTitles })).map((s) => s.label)).toEqual(['Chromium']);
+    expect((await listAppSources({ selfIdentity: SELF, exec, windowTitles: noTitles })).map((s) => s.label)).toEqual(['Chromium']);
   });
 
   it('reads a removal of an object that has props but no info', async () => {
     const exec = fakeExec([], { stdout: pwDumpOutput(FULL_DUMP, [{ id: 205, props: null }]) });
-    expect(await listAppSources({ exec, windowTitles: noTitles })).toEqual([]);
+    expect(await listAppSources({ selfIdentity: SELF, exec, windowTitles: noTitles })).toEqual([]);
   });
 
   it('still fails on output that is not pw-dump JSON', async () => {
     const exec = fakeExec([], { stdout: `${pwDumpOutput(FULL_DUMP)}pw-dump: connection lost\n` });
-    expect(await listAppSources({ exec, windowTitles: noTitles })).toEqual([]);
+    expect(await listAppSources({ selfIdentity: SELF, exec, windowTitles: noTitles })).toEqual([]);
   });
 
   it('reports empty output as a graph it could not read', async () => {

@@ -138,9 +138,16 @@ export const INVOKE_CHANNELS = [
   'history:delete-transcript',
   'history:append-sentences',
   'history:revise-sentences',
+  'history:edit-sentences',
+  'history:apply-correction',
+  'history:revert-correction',
+  'history:list-corrections',
+  'history:restore-sentence',
   'history:get-sentences',
   'history:rename-speaker',
   'history:reassign-sentence',
+  'history:reassign-sentences',
+  'history:edit-notes',
   'history:get-speakers',
   'history:save-notes',
   'history:list-notes',
@@ -157,6 +164,9 @@ export const INVOKE_CHANNELS = [
   'history:recognize',
   'history:recognize-cancel',
   'history:recognize-status',
+  // A compatible text-model service, asked from the main process (electron/text-model-request.js)
+  'text-model:request',
+  'text-model:cancel',
   // Externally-registered (electron-audio-loopback)
   ...EXTERNAL_INVOKE_CHANNELS,
 ];

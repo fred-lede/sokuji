@@ -9,10 +9,10 @@
  */
 import { SAMPLE_RATE } from '../contract/adapter';
 import type { Platform } from '../provider/types';
+import { subscribePlan } from '../plan/fromStores';
 import { faceToFaceFromStores, speechFromStores } from '../session/appShape';
-import type { TurnMode } from '../session/types';
+import type { TurnMode } from '../run/types';
 import useAudioStore from '../../stores/audioStore';
-import { useProviderStore } from '../../stores/providerStore';
 import { useRoutingStore } from '../../stores/routingStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useTurnModeStore } from '../../stores/turnModeStore';
@@ -20,7 +20,8 @@ import { getEnvironment } from '../../utils/environment';
 import { createContextSink } from './contextSink';
 import { createAudioGraph, type SinkElement, type VirtualOutput } from './graph';
 import { OUTLET_NAMES, resolveOutlet, type OutletContext, type OutletName, type OutletSink, type Speak } from './outlets';
-import { createPlayback, type Playback, type PreviewClip, type RoutingSource } from './playback';
+import { createPlayback, type Playback, type RoutingSource } from './playback';
+import type { PreviewClip } from './previewClip';
 import type { RoutingSettings } from './routes';
 import { sendToTabs, targetTabIdFromSearch, toPcmDataMessage, type TabsApi } from './tabMicrophone';
 import { earTone } from './earTone';
@@ -100,7 +101,7 @@ export function createAppRouting(platform: Platform): RoutingSource {
       const offSwitches = useRoutingStore.subscribe(notify);
       const offSettings = useSettingsStore.subscribe(notify);
       const offTurnMode = useTurnModeStore.subscribe(notify);
-      const offProvider = useProviderStore.subscribe(() => { if (key() !== last) notify(); });
+      const offProvider = subscribePlan(() => { if (key() !== last) notify(); });
       return () => {
         offAudio();
         offSwitches();

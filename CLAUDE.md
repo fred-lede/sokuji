@@ -84,7 +84,8 @@ The codebase supports both Electron desktop app and Chrome/Edge browser extensio
 2. **Provider Architecture** (spec: `docs/superpowers/specs/2026-09-22-client-contract-design.md`)
    - One folder per provider, `src/providers/<id>/`: `provider.ts`, the definition
      (settings, credentials, languages, `check`, `session`, its `Settings` view; typed by
-     `src/lib/provider/types.ts`), and `adapter.ts`, the L0 client of one leg: it speaks
+     `src/lib/provider/types.ts`, its units and session hooks by the run contract,
+     `src/lib/run/types.ts`), and `adapter.ts`, the L0 client of one leg: it speaks
      the provider's wire and emits segments, audio and lifecycle through `AdapterEvents`
      (`src/lib/contract/adapter.ts`); every adapter passes `src/lib/contract/conformance.ts`
    - `src/providers/registry.ts` lists them in UI order and compiles the `fake` providers
@@ -100,9 +101,7 @@ The codebase supports both Electron desktop app and Chrome/Edge browser extensio
      (`src/lib/conversation/Conversation.ts`) folds each leg's events into segments
    - Local Native is the exception until kizuna-ai-lab/sokuji#578: `LocalNativeClient`
      implements the old `IClient` (`src/services/interfaces/IClient.ts`), registered as
-     `LocalNativeProviderConfig` in `ProviderConfigFactory`, built through `ClientFactory`,
-     and set up in the old settings shell (`ProviderSection`, `LanguageSection`,
-     `ProviderSpecificSettings`), which nothing mounts;
+     `LocalNativeProviderConfig` in `ProviderConfigFactory`, built through `ClientFactory`;
      `src/providers/oldPath.consistency.test.ts` keeps every other file off that path.
      Its folders (`src/services/{clients,providers,interfaces}/`) also hold four shared
      leaves the new code takes — `ProviderConfig` (`LanguageOption`, `VoiceOption`),
@@ -126,7 +125,6 @@ The codebase supports both Electron desktop app and Chrome/Edge browser extensio
      - `settingsStore.ts`: common settings (UI mode, text-only, segmentation, display
        modes) and Local Native's old slice
      - `providerStore.ts`: each provider's settings and credentials, and the one global language pair (`settings.common.*`, written only by a pick)
-     - `sessionStore.ts`: the locked mode the kept old settings shell reads; nothing writes it
      - `audioStore.ts`: Audio device selection and playback state
      - `logStore.ts`: Application logs and diagnostics
    - React Context for specific features: UserProfileContext, PostHogContext
@@ -399,16 +397,16 @@ const apiUrl = getApiUrl(); // https://sokuji.kizuna.ai/api
 ### Zustand Store Patterns
 ```typescript
 // Using optimized selectors (preferred - prevents unnecessary re-renders)
-const uiMode = useUIMode();
-const setUIMode = useSetUIMode();
+const textOnly = useTextOnly();
+const setTextOnly = useSetTextOnly();
 
 // Direct store access for multiple values
-const { uiLanguage, uiMode, textOnly } = useSettingsStore();
+const { uiLanguage, textOnly } = useSettingsStore();
 
 // Subscribing to changes outside React
 useSettingsStore.subscribe(
-  (state) => state.uiMode,
-  (uiMode) => console.log('UI mode changed:', uiMode)
+  (state) => state.textOnly,
+  (textOnly) => console.log('Text only changed:', textOnly)
 );
 ```
 
@@ -493,8 +491,9 @@ useSettingsStore.subscribe(
 What the spec's "What adding a provider then touches" lists
 (`docs/superpowers/specs/2026-09-22-client-contract-design.md`), as the Stage 2 ports landed:
 1. One folder, `src/providers/<id>/`: `provider.ts` (the definition, typed by
-   `src/lib/provider/types.ts`: settings with their defaults — and `legacyKeys`/`migrate`
-   when it reads keys an older build stored — credentials, languages, `check`,
+   `src/lib/provider/types.ts`, its units and session hooks by the run contract,
+   `src/lib/run/types.ts`: settings with their defaults — and `legacyKeys`/`migrate`
+   when it reads keys an older build stored — credentials, languages, its `units`, `check`,
    `session`), `adapter.ts` (the L0 client, `src/lib/contract/adapter.ts`, passing the
    conformance suite `src/lib/contract/conformance.ts`), its `Settings` view, and tests.
    A provider that speaks in a chosen voice also gives a `VoiceSummary` (each spoken leg's
@@ -505,14 +504,15 @@ What the spec's "What adding a provider then touches" lists
    tests: `registry.test.ts` pins the whole list, and a neighbour's `provider.test.ts`
    may pin its place. `src/providers/sessionSide.consistency.test.ts` holds its adapter
    automatically (it walks every `src/providers/*` folder); pin its session side there, as
-   the ports did.
+   the ports did. An end-to-end service declares its one session as a whole unit
+   (`units: [wholeUnitOf({...})]`, `src/lib/plan/wholeUnit.ts`) and sets `endToEnd: true`.
 3. `providers.<id>.name` and `.description` in the 30 locale catalogs — only when new.
 4. The extension manifest, when it uses a host the manifest does not list yet: MV3
    declares hosts statically (`host_permissions`, and the CSP's `connect-src`).
 5. When it is flagged, its id in `VITE_ENABLED_PROVIDERS` at release.
 `registry.test.ts`'s invariants fail loudly on anything missed. Local Native is the
 exception until kizuna-ai-lab/sokuji#578: it still runs the old path (`src/services/`,
-`ProviderConfigFactory`, the old settings shell).
+`ProviderConfigFactory`).
 
 ### Adding a native model or TTS family
 
@@ -697,11 +697,10 @@ corrected on 2026-09-05.
 
 ## UI Components
 
-### Simple Mode Components
-- **SimpleSettings** (`src/components/Settings/SimpleSettings/SimpleSettings.tsx`): the simple layout's settings — the session settings (`SessionSettingsGeneral` in `ProviderArea.tsx`, shared with Advanced's General tab: languages, the provider picker, speech; sentence segmentation is hidden and held at Off while `SENTENCE_SEGMENTATION_SHOWN` in `settingsStore.ts` is false), the microphone, the Speech block (`SpeechOutputSection`: who hears what, each row with its own output device and channel; `textOnly` shows inverted as Translation the other side hears, the monitor as I hear it too, the participant-speech switch as Translation I hear), the other side's audio, help. The mode popover's rows mirror the Speech block (a pick in an outlet row writes the outlet and never flips its switch); the face-to-face ears strip and the conversation's ear tags read the outlets (a centred outlet gives no tag); the wizard's Both scenarios write Translation I hear (voice on, text off)
-- **MainPanel**: Unified conversation panel with `uiMode`-driven layout (basic: bubble messages + status footer, advanced: bubble messages + waveform footer with controls)
+### Main Components
+- **SpeechOutputSection** (`src/components/Settings/sections/SpeechOutputSection.tsx`, on the settings page's device categories, `src/components/SettingsPage/DeviceCategories.tsx`): the Speech block — who hears what, each row with its own output device and channel; `textOnly` shows inverted as Translation the other side hears, the monitor as I hear it too, the participant-speech switch as Translation I hear. The mode popover's rows mirror the Speech block (a pick in an outlet row writes the outlet and never flips its switch); the face-to-face ears strip and the conversation's ear tags read the outlets (a centred outlet gives no tag); the wizard's Both scenarios write Translation I hear (voice on, text off). Sentence segmentation is hidden and held at Off while `SENTENCE_SEGMENTATION_SHOWN` in `settingsStore.ts` is false
+- **MainPanel**: Unified conversation panel: bubble messages and, for everyone, the full footer (waveform and controls); a stored `uiMode` is still read but nothing writes it
 - **Tooltip**: @floating-ui/react powered tooltips with hover/click/focus triggers
-- **ConnectionStatus**: Real-time connection state indicator
 
 ### UI Design System
 - Two schemes, dark (the default, R1) and light, and an Appearance setting in Help
@@ -728,7 +727,7 @@ corrected on 2026-09-05.
   `src/styles/colourLedger.consistency.test.ts` (an exact count of colour literals per file; the
   allow-list is brand marks, the user colour presets and defaults, the viewer and the dev
   previews). Light accent `#007255` as a fill and `#006d51` as text; dark accent `#0fbb8f`; error `#e74c3c` / `#ad3327`. Light status text also clears 4.5:1 on its own 10–15% tint.
-- Component styles defined in colocated SCSS files (e.g., `SimpleSettings.scss`)
+- Component styles defined in colocated SCSS files (e.g., `SettingsPage.scss`)
 - Lucide React icons with consistent sizing (14-16px)
 
 ## Platform Requirements

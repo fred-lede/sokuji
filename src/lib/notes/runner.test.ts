@@ -11,7 +11,7 @@ const JA = { code: 'ja', name: 'Japanese' };
 
 const sentence = (n: number, o: Partial<HistorySentence> = {}): HistorySentence => ({
   n, segmentId: null, side: 'other', sideCertain: true, track: 'other', speaker: '1.1', speakerByUser: null, speakerName: null,
-  startMs: (n - 1) * 30_000, endMs: (n - 1) * 30_000 + 10_000, text: `sentence ${n}`, language: 'ja', timeKind: 'given', translation: null, ...o,
+  startMs: (n - 1) * 30_000, endMs: (n - 1) * 30_000 + 10_000, text: `sentence ${n}`, language: 'ja', timeKind: 'given', translation: null, heard: null, ...o,
 });
 const SENTENCES = [1, 2, 3, 4, 5].map((n) => sentence(n));
 
@@ -96,6 +96,16 @@ describe('the notes runner', () => {
     } finally {
       resetPromptSource();
     }
+  });
+
+  // Text models, part C: History says who wrote the notes, beside the model.
+  it('keeps the service that wrote the version beside its model', async () => {
+    const { port, saved } = fakePort({});
+    const runner = createNotesRunner({ port, chatFor: async () => ({ chat: (async () => ANSWER) as ChatPort, model: 'gemini-3.8-flash', service: 'gemini_text' }), language: () => JA });
+    runner.start(ID);
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ writtenBy: { kind: 'sokuji', promptVersion: 2, model: 'gemini-3.8-flash', service: 'gemini_text' }, state: 'complete' });
+    await settle();
   });
 
   it('asks for the notes service for the record it writes, so a hosted service bills that meeting', async () => {

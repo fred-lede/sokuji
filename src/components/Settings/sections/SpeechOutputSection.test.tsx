@@ -24,13 +24,16 @@ vi.mock('../../../services/ServiceFactory', () => ({
 const runSpeech = vi.hoisted(() => ({ value: null as boolean | null }));
 vi.mock('../../../app/useRun', () => ({ useRunParticipantSpeech: () => runSpeech.value }));
 const shapeOverride = vi.hoisted(() => ({ provider: null as null | { id: string; speech: 'always' | 'optional' | 'never'; participantSpeech?: boolean } }));
-vi.mock('../../../lib/session/appShape', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../lib/session/appShape')>();
+// A stand-in for the speech flags of the plan's provider: the speech unit reads them, its provider stays the plan's.
+vi.mock('../../../lib/plan/fromStores', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../lib/plan/fromStores')>();
   return {
     ...actual,
-    selectedFromStores: () => (shapeOverride.provider
-      ? { provider: shapeOverride.provider, entry: { settings: {}, credentials: {}, pair: { source: 'ja', target: 'en' } } }
-      : actual.selectedFromStores()),
+    useStageUnit: (stage: Parameters<typeof actual.useStageUnit>[0]) => {
+      const unit = actual.useStageUnit(stage);
+      const p = shapeOverride.provider;
+      return p && unit ? { ...unit, capabilities: { speech: p.speech, participantSpeech: p.participantSpeech !== false } as never } : unit;
+    },
   };
 });
 const env = vi.hoisted(() => ({ platform: 'electron' as 'electron' | 'extension' | 'web', os: 'mac' as 'mac' | 'win' | 'linux' }));
@@ -51,11 +54,14 @@ vi.mock('../../VbCable/VbCableNotice', () => ({ default: ({ variant }: { variant
 
 import useAudioStore from '../../../stores/audioStore';
 import { useProviderStore } from '../../../stores/providerStore';
+import { runsOn } from '../../../stores/lineUpStore.testing';
 import { useRoutingStore } from '../../../stores/routingStore';
 import { useSettingsStore } from '../../../stores/settingsStore';
 import { useTurnModeStore } from '../../../stores/turnModeStore';
 import { SONIOX_DEFAULTS } from '../../../providers/soniox/settings';
 import { LOCAL_INFERENCE_DEFAULTS } from '../../../providers/localInference/settings';
+import { EDGE_DEFAULTS } from '../../../providers/edge/settings';
+import { useLineUpStore } from '../../../stores/lineUpStore';
 import { useModelStore } from '../../../stores/modelStore';
 import { outletSelectValue } from '../../../lib/audio/outletOptions';
 import SpeechOutputSection from './SpeechOutputSection';
@@ -65,10 +71,12 @@ const MBP = { deviceId: 'mbp', label: 'MacBook Pro Speakers' };
 const SYSTEM = { deviceId: 'desktop-audio-loopback', label: 'System Audio (All Applications)' };
 const ZOOM = { deviceId: 'app:pid:7', label: 'Zoom' };
 
-const pick = (id: string) => useProviderStore.setState({
-  selected: id,
-  entries: { [id]: { settings: SONIOX_DEFAULTS, credentials: {}, pair: { source: 'ja', target: 'en' } } },
-} as never);
+const pick = (id: string) => {
+  runsOn(id);
+  useProviderStore.setState({
+    entries: { [id]: { settings: SONIOX_DEFAULTS, credentials: {}, pair: { source: 'ja', target: 'en' } } },
+  } as never);
+};
 
 beforeEach(() => {
   shapeOverride.provider = null;
@@ -357,7 +365,8 @@ describe('SpeechOutputSection — per mode (spec §1.2)', () => {
   });
 
   it('Both · beside me: an auto source keeps the generic name and tooltip, since it names no language', () => {
-    useProviderStore.setState({ selected: 'soniox', entries: { soniox: { settings: SONIOX_DEFAULTS, credentials: {}, pair: { source: 'auto', target: 'en' } } } } as never);
+    runsOn('soniox');
+    useProviderStore.setState({ entries: { soniox: { settings: SONIOX_DEFAULTS, credentials: {}, pair: { source: 'auto', target: 'en' } } } } as never);
     useAudioStore.setState({ mode: 'both', otherSide: 'beside' });
     mount();
     expect(row('English translation plays on')).toBeInTheDocument();
@@ -464,17 +473,39 @@ describe('SpeechOutputSection — the voice each spoken row reads in', () => {
   });
 
   it("for a provider whose voices sit with its engine, the name opens its voices in the line-up's speech card (B-20)", () => {
+    runsOn('local_inference');
     useProviderStore.setState({
-      selected: 'local_inference',
-      entries: { local_inference: { settings: { ...LOCAL_INFERENCE_DEFAULTS, voices: { 'ja→en': { edge: 'en-US-AvaNeural' } } }, credentials: {}, pair: { source: 'ja', target: 'en' } } },
+      entries: { local_inference: { settings: { ...LOCAL_INFERENCE_DEFAULTS, voices: { 'ja→en': { speaker: 1 } } }, credentials: {}, pair: { source: 'ja', target: 'en' } } },
     } as never);
-    useModelStore.setState({ resolve: () => ({ asr: null, translation: null, tts: { modelId: 'edge-tts', source: 'auto' }, notes: [], prunes: [] }) } as never);
+    useModelStore.setState({ resolve: () => ({ asr: null, translation: null, tts: { modelId: 'supertonic-3', source: 'auto' }, notes: [], prunes: [] }) } as never);
     useSettingsStore.setState({ uiMode: 'basic', settingsNavigationTarget: null, engineSlotTarget: null });
     mount();
-    fireEvent.click(within(voiceLine('Translation the other side hears') as HTMLElement).getByRole('button', { name: 'Ava' }));
+    fireEvent.click(within(voiceLine('Translation the other side hears') as HTMLElement).getByRole('button', { name: 'Lily' }));
     expect(useSettingsStore.getState().uiMode).toBe('basic');
     expect(useSettingsStore.getState().engineSlotTarget).toBeNull();
     expect(useSettingsStore.getState().settingsNavigationTarget).toBe('local-voices');
+  });
+
+  it("with Edge speaking, the name opens Edge's voices in the line-up's speech card", () => {
+    // Soniox transcribes and translates; Edge reads it, in the voice kept for the run's direction.
+    const pair = { source: 'ja', target: 'en' };
+    useProviderStore.setState({
+      entries: {
+        soniox: { settings: SONIOX_DEFAULTS, credentials: {}, pair },
+        edge: { settings: { ...EDGE_DEFAULTS, voices: { 'ja→en': 'en-US-AvaNeural' } }, credentials: {}, pair },
+      },
+    } as never);
+    useLineUpStore.setState({ lineUp: { transcription: 'soniox', translation: 'soniox', speech: 'edge', summarisation: null }, stored: true });
+    useSettingsStore.setState({ uiMode: 'basic', settingsNavigationTarget: null, engineSlotTarget: { dir: 'ja→en', stage: 'tts' } });
+    try {
+      mount();
+      fireEvent.click(within(voiceLine('Translation the other side hears') as HTMLElement).getByRole('button', { name: 'Ava' }));
+      expect(useSettingsStore.getState().uiMode).toBe('basic');
+      expect(useSettingsStore.getState().engineSlotTarget).toBeNull();
+      expect(useSettingsStore.getState().settingsNavigationTarget).toBe('edge-voices');
+    } finally {
+      useLineUpStore.setState({ lineUp: null, stored: false });
+    }
   });
 });
 
