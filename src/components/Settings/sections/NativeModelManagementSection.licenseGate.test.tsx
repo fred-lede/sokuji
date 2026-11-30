@@ -19,6 +19,7 @@ const mockSettings = {
   asrDevice: 'auto' as const,
   translationDevice: 'auto' as const,
   ttsDevice: 'auto' as const,
+  ttsVoice: '',
   selections: {
     'en→en': {
       asr: { modelId: 'lic-asr' }, translation: { modelId: '' }, tts: { modelId: '' },
@@ -27,10 +28,9 @@ const mockSettings = {
 };
 
 // Minimal catalog: a non-commercial-licensed ASR card, a restricted-license one,
-// and a plain (unlicensed) one.
-// Translation/TTS groups are intentionally empty — RecommendedOthers renders
-// nothing for an empty list and the TTS group falls back to its "no model"
-// notice, so the section still renders without error.
+// a plain (unlicensed) one, and a licence-gated speech card.
+// The translation group is intentionally empty — RecommendedOthers renders
+// nothing for an empty list, so the section still renders without error.
 const mockCatalog: Record<string, NativeModelInfo> = {
   'lic-asr': {
     id: 'lic-asr',
@@ -108,6 +108,28 @@ const mockCatalog: Record<string, NativeModelInfo> = {
     kind: 'asr',
     sizeBytes: 400000000,
   },
+  // A speech card whose licence has to be acknowledged (IndexTTS 2.5's shape): its download is gated like any other.
+  'lic-tts': {
+    id: 'lic-tts',
+    name: 'Licensed Speech Model',
+    languages: ['en'],
+    recommended: true,
+    tiers: [],
+    order: 0,
+    repo: 'org/lic-tts-repo/model.gguf',
+    kind: 'tts',
+    sizeBytes: 600000000,
+    clones: true,
+    license: {
+      spdx: 'LicenseRef-vendor-Speech-License',
+      name: 'Vendor Speech Model License',
+      url: 'https://example.invalid/SPEECH-LICENSE',
+      nonCommercial: false,
+      requiresConsent: true,
+      sourceRepo: 'org/lic-tts-repo',
+      attribution: 'Speech Vendor',
+    },
+  },
 };
 
 const mockStatuses: Record<string, string> = {};
@@ -130,11 +152,6 @@ vi.mock('../../Tooltip/Tooltip', () => ({
   default: ({ children, content }: { children?: ReactNode; content?: ReactNode }) => (
     <>{children}{content}</>
   ),
-}));
-
-vi.mock('../../../stores/settingsStore', () => ({
-  useLocalNativeSettings: () => mockSettings,
-  useUpdateLocalNative: () => mockUpdate,
 }));
 
 vi.mock('../../../stores/nativeModelStore', () => {
@@ -183,6 +200,7 @@ vi.mock('../../../stores/nativeModelStore', () => {
     useNativeModelProgress: () => ({}),
     useNativeModelSizes: () => ({ ...mockSizes }),
     useNativeModelErrors: () => ({}),
+    useNativeModelErrorInfo: () => ({}),
     useNativeCatalog: () => mockCatalog,
     useNativeAsrLoading: () => false,
     useNativeAsrResolved: () => null,
@@ -209,7 +227,7 @@ beforeEach(() => {
 
 describe('NativeModelManagementSection — non-commercial license consent gate', () => {
   it('clicking Download on a non-commercial-licensed card opens the consent modal and does NOT download', () => {
-    render(<NativeModelManagementSection />);
+    render(<NativeModelManagementSection settings={mockSettings} update={mockUpdate} pair={{ source: mockSettings.sourceLanguage, target: mockSettings.targetLanguage }} />);
     const card = screen.getByTestId('model-card-lic-asr');
 
     fireEvent.click(within(card).getByRole('button', { name: /download/i }));
@@ -222,7 +240,7 @@ describe('NativeModelManagementSection — non-commercial license consent gate',
   });
 
   it('accepting downloads exactly once and persists — a second Download click does not re-prompt', () => {
-    render(<NativeModelManagementSection />);
+    render(<NativeModelManagementSection settings={mockSettings} update={mockUpdate} pair={{ source: mockSettings.sourceLanguage, target: mockSettings.targetLanguage }} />);
     const card = screen.getByTestId('model-card-lic-asr');
 
     fireEvent.click(within(card).getByRole('button', { name: /download/i }));
@@ -241,14 +259,14 @@ describe('NativeModelManagementSection — non-commercial license consent gate',
   });
 
   it('consent survives a remount (persisted to localStorage), so a fresh render does not re-prompt either', () => {
-    const { unmount } = render(<NativeModelManagementSection />);
+    const { unmount } = render(<NativeModelManagementSection settings={mockSettings} update={mockUpdate} pair={{ source: mockSettings.sourceLanguage, target: mockSettings.targetLanguage }} />);
     let card = screen.getByTestId('model-card-lic-asr');
     fireEvent.click(within(card).getByRole('button', { name: /download/i }));
     fireEvent.click(acceptButtonQuery()!);
     expect(mockDownload).toHaveBeenCalledTimes(1);
     unmount();
 
-    render(<NativeModelManagementSection />);
+    render(<NativeModelManagementSection settings={mockSettings} update={mockUpdate} pair={{ source: mockSettings.sourceLanguage, target: mockSettings.targetLanguage }} />);
     card = screen.getByTestId('model-card-lic-asr');
     fireEvent.click(within(card).getByRole('button', { name: /download/i }));
     expect(mockDownload).toHaveBeenCalledTimes(2);
@@ -256,7 +274,7 @@ describe('NativeModelManagementSection — non-commercial license consent gate',
   });
 
   it('Cancel closes the modal without downloading', () => {
-    render(<NativeModelManagementSection />);
+    render(<NativeModelManagementSection settings={mockSettings} update={mockUpdate} pair={{ source: mockSettings.sourceLanguage, target: mockSettings.targetLanguage }} />);
     const card = screen.getByTestId('model-card-lic-asr');
 
     fireEvent.click(within(card).getByRole('button', { name: /download/i }));
@@ -268,7 +286,7 @@ describe('NativeModelManagementSection — non-commercial license consent gate',
   });
 
   it('a restricted (but commercially usable) license still gates, without the non-commercial wording', () => {
-    render(<NativeModelManagementSection />);
+    render(<NativeModelManagementSection settings={mockSettings} update={mockUpdate} pair={{ source: mockSettings.sourceLanguage, target: mockSettings.targetLanguage }} />);
     const card = screen.getByTestId('model-card-restricted-asr');
 
     fireEvent.click(within(card).getByRole('button', { name: /download/i }));
@@ -280,7 +298,7 @@ describe('NativeModelManagementSection — non-commercial license consent gate',
   });
 
   it('a license descriptor with no requiresConsent field still gates', () => {
-    render(<NativeModelManagementSection />);
+    render(<NativeModelManagementSection settings={mockSettings} update={mockUpdate} pair={{ source: mockSettings.sourceLanguage, target: mockSettings.targetLanguage }} />);
     const card = screen.getByTestId('model-card-legacy-lic-asr');
 
     fireEvent.click(within(card).getByRole('button', { name: /download/i }));
@@ -289,8 +307,22 @@ describe('NativeModelManagementSection — non-commercial license consent gate',
     expect(acceptButtonQuery()).toBeInTheDocument();
   });
 
+  // Found in the real app on #902: speech cards were built without their licence, so this gate never fired for one.
+  it('a licence-gated speech card opens the consent modal before any download', () => {
+    render(<NativeModelManagementSection settings={mockSettings} update={mockUpdate} pair={{ source: mockSettings.sourceLanguage, target: mockSettings.targetLanguage }} />);
+    const card = screen.getByTestId('model-card-lic-tts');
+
+    fireEvent.click(within(card).getByRole('button', { name: /download/i }));
+
+    expect(mockDownload).not.toHaveBeenCalled();
+    expect(screen.getByText(/Vendor Speech Model License/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /accept the license/i }));
+    expect(mockDownload).toHaveBeenCalledTimes(1);
+    expect(mockDownload).toHaveBeenCalledWith('lic-tts', undefined);
+  });
+
   it('a card with no license downloads immediately — the modal never shows', () => {
-    render(<NativeModelManagementSection />);
+    render(<NativeModelManagementSection settings={mockSettings} update={mockUpdate} pair={{ source: mockSettings.sourceLanguage, target: mockSettings.targetLanguage }} />);
     const card = screen.getByTestId('model-card-plain-asr');
 
     fireEvent.click(within(card).getByRole('button', { name: /download/i }));
