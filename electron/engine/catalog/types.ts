@@ -117,6 +117,8 @@ export interface License {
   readonly sourceRepo: string;
   readonly attribution: string;
   readonly requiresConsent: boolean;
+  /** The author's own legal text the consent dialog quotes verbatim (Kyutai's prohibited-use notice); absent = none. */
+  readonly notice?: string;
 }
 
 export function license(opts: Omit<License, 'requiresConsent'> & { requiresConsent?: boolean }): License {
@@ -132,6 +134,9 @@ export interface TtsModel extends ModelBase {
   readonly clones: boolean;
   /** Audio deltas within an utterance. */
   readonly streaming: boolean;
+  /** Streams on a CPU deployment too; false for a card whose streamed synthesis on a CPU starts later than (or stalls
+   *  where) its whole sentence would not (task #213): it loads offline on the CPU and still streams on a GPU. */
+  readonly cpuStreams: boolean;
   readonly sampleRate: number;
   /** sk_tts_presets returns a curated, non-empty list. */
   readonly namedVoices: boolean;
@@ -144,7 +149,7 @@ export interface TtsModel extends ModelBase {
 }
 
 export type TtsOptions = BaseOptions & Partial<Pick<TtsModel,
-  'family' | 'loadLanguage' | 'clones' | 'streaming' | 'sampleRate' | 'namedVoices' | 'transcriptRequired' | 'extraFiles' | 'pickDefaultQuant'>>;
+  'family' | 'loadLanguage' | 'clones' | 'streaming' | 'cpuStreams' | 'sampleRate' | 'namedVoices' | 'transcriptRequired' | 'extraFiles' | 'pickDefaultQuant'>>;
 
 export function ttsModelCard(id: string, name: string, languages: readonly string[], deployments: readonly Deployment[], opts: TtsOptions = {}): TtsModel {
   return {
@@ -153,6 +158,7 @@ export function ttsModelCard(id: string, name: string, languages: readonly strin
     loadLanguage: opts.loadLanguage ?? '',
     clones: opts.clones ?? false,
     streaming: opts.streaming ?? false,
+    cpuStreams: opts.cpuStreams ?? true,
     sampleRate: opts.sampleRate ?? 24000,
     namedVoices: opts.namedVoices ?? false,
     transcriptRequired: opts.transcriptRequired ?? false,

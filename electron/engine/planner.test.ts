@@ -65,7 +65,7 @@ const card = (id: string): ModelBase => must(asrModel(id) ?? translateModel(id) 
 const est = (d: Deployment) => d.estBytes;
 const ready = () => true;
 const NONE_DOWNLOADED = new Set<string>();
-const INERT: PlanConfig = { disableThinking: false, appendNoThink: false, promptFamily: '', ttsFamily: '', ttsLanguage: '', ttsExtraFiles: [], ttsRevision: '' };
+const INERT: PlanConfig = { disableThinking: false, appendNoThink: false, promptFamily: '', ttsFamily: '', ttsLanguage: '', ttsExtraFiles: [], ttsMode: 0, ttsRevision: '', revision: '' };
 const plan = (backend: string, tier: string, device: string, computeType: string, artifact: string, rank: number): Plan => ({ backend, tier, device, computeType, artifact, rank, config: INERT });
 const config = (over: Partial<PlanConfig>): PlanConfig => ({ ...INERT, ...over });
 
@@ -554,6 +554,19 @@ describe('resolveTts', () => {
     expect(resolveTts('moss-tts-nano', 'cpu', ttsOpts(CUDA_12GB))[0].tier).toBe('cpu');
   });
 
+  // inflect_v2 aborts inside ggml-vulkan on every text (batch-3 Task 6), so its card is CPU-only and must stay off a GPU.
+  it('a card whose tiers are only cpu (inflect-micro-v2) is never planned onto a GPU, even when one is available', () => {
+    const card = must(ttsModel('inflect-micro-v2'));
+    expect([...new Set(card.deployments.map((d) => d.tier))]).toEqual(['cpu']);
+    for (const m of [CUDA_24GB, CUDA_12GB, APPLE_SILICON, knownGpuMachine()]) {
+      for (const override of ['auto', 'gpu', 'cpu']) {
+        const plans = resolveTts('inflect-micro-v2', override, ttsOpts(m));
+        expect(plans.length, `${m.fingerprint} ${override}`).toBeGreaterThan(0);
+        expect(plans.map((p) => [p.tier, p.device]), `${m.fingerprint} ${override}`).toEqual(plans.map(() => ['cpu', 'cpu']));
+      }
+    }
+  });
+
   it("pocket TTS's load language threads through", () => {
     const plans = resolveTts('pocket-tts-en', 'auto', ttsOpts(CPU_ONLY));
     expect(plans.every((p) => p.config.ttsFamily === 'pocket_tts' && p.config.ttsLanguage === 'english')).toBe(true);
@@ -608,6 +621,32 @@ describe('planConfig', () => {
     expect(planConfig({ family: 'pocket_tts', loadLanguage: 'english' } as never)).toEqual(config({ ttsFamily: 'pocket_tts', ttsLanguage: 'english' }));
   });
 
+  it("a speech card runs in its family's default mode, a card switched off streaming runs offline (task #199)", () => {
+    expect(planConfig(must(ttsModel('qwen3-tts-0.6b'))).ttsMode).toBe(0);
+    expect(planConfig(must(ttsModel('cosyvoice3'))).ttsMode).toBe(0);
+    const off = ttsGgufRow('qwen3-off', 'Qwen3 offline', ['en'], 'qwen3_tts', 'Qwen3-TTS-GGUF/0.6b', { q8_0: ['x-q8_0.gguf', 1] },
+      { defaultQuant: 'q8_0', order: 99, clones: true, streaming: false, sampleRate: 24000 });
+    expect(planConfig(off).ttsMode).toBe(1);
+  });
+
+  it("the owner's whole-sentence cards load offline; their graph family's streaming cards keep streaming (card 7e164bd7)", () => {
+    expect(planConfig(must(ttsModel('m5-tts-voiceclone'))).ttsMode).toBe(1);
+    expect(planConfig(must(ttsModel('supertonic-3'))).ttsMode).toBe(1);
+    expect(planConfig(must(ttsModel('soprano-1.1-80m'))).ttsMode).toBe(1);   // the ninth (streaming ledger, Task 19)
+    expect(planConfig(must(ttsModel('m5-tts-customvoice'))).ttsMode).toBe(0);
+    expect(planConfig(must(ttsModel('vibevoice-1.5b'))).ttsMode).toBe(0);
+  });
+
+  it('a card that streams slower than it speaks whole on a CPU loads offline on the CPU and streams on a GPU (task #213)', () => {
+    const qwen = must(ttsModel('qwen3-tts-0.6b'));
+    const on = (tier: string) => must(qwen.deployments.find((d) => d.tier === tier));
+    expect(planConfig(qwen, on('cpu')).ttsMode).toBe(1);
+    expect(planConfig(qwen, on('gpu-vulkan')).ttsMode).toBe(0);
+    expect(planConfig(qwen).ttsMode).toBe(0);   // no deployment named: the family's default
+    const moss = must(ttsModel('moss-tts-nano'));
+    expect(planConfig(moss, must(moss.deployments.find((d) => d.tier === 'cpu'))).ttsMode).toBe(0);
+  });
+
   it('the TTS fields are inert for a translation card', () => {
     const cfg = planConfig(must(translateModel('qwen2.5-0.5b')));
     expect([cfg.ttsFamily, cfg.ttsLanguage]).toEqual(['', '']);
@@ -630,6 +669,14 @@ describe('planConfig', () => {
     const m5 = resolveTts('m5-tts-voiceclone', 'auto', ttsOpts(CUDA_12GB));
     expect(m5.map((p) => p.config.ttsRevision)).toEqual(m5.map(() => ''));
     expect(resolveTranslate('qwen3-0.6b', 'auto', trOpts(CUDA_12GB)).every((p) => p.config.ttsRevision === '')).toBe(true);
+  });
+
+  it("every plan of a pinned ASR card carries the pin as its load revision; an unpinned one's, none", () => {
+    const oruk = resolve('oruk-fourier-2b', 'auto', asrOpts(CUDA_12GB));
+    expect(oruk.length).toBeGreaterThan(0);
+    expect(oruk.map((p) => p.config.revision)).toEqual(oruk.map(() => '78609f6900abefab0864699f9b8324f936ee6fac'));
+    expect(resolve('whisper-base', 'auto', asrOpts(CUDA_12GB)).every((p) => p.config.revision === '')).toBe(true);
+    expect(resolveTts('m5-tts-voiceclone', 'auto', ttsOpts(CUDA_12GB)).every((p) => p.config.revision === '')).toBe(true);
   });
 
   it("a real resolve carries the card's config to every plan", () => {
@@ -666,6 +713,20 @@ describe('deploymentAvailable: the op-coverage gate', () => {
     for (const c of [card('qwen3-0.6b'), card('whisper-base')]) {
       const gpu = must(c.deployments.find((d) => d.tier === 'gpu-vulkan'));
       expect(deploymentAvailable(c, gpu, m, cov(false, ['X']))).toBe(true);
+    }
+  });
+
+  it('a card is gated by the recording of the graph it runs: an offline card by the offline one, its streaming sibling not', () => {
+    const m = knownGpuMachine();
+    // Only the offline graph of m5_tts is refused on this device.
+    const coverage: OpCoverageFor = (_i, s, f) =>
+      s === 'tts' && f === 'm5_tts.offline' ? { allSupported: false, unsupported: ['X[f32,-,-,-,-]->f32'] } : { allSupported: true, unsupported: [] };
+    for (const [id, gpuOk] of [['m5-tts-voiceclone', false], ['m5-tts-customvoice', true]] as const) {
+      const c = card(id);
+      const gpu = must(c.deployments.find((d) => d.tier === 'gpu-vulkan'));
+      const cpu = must(c.deployments.find((d) => d.tier === 'cpu'));
+      expect(deploymentAvailable(c, gpu, m, coverage), id).toBe(gpuOk);
+      expect(deploymentAvailable(c, cpu, m, coverage), id).toBe(true);
     }
   });
 

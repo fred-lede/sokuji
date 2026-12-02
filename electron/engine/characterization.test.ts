@@ -34,14 +34,15 @@ function snake(value: unknown): unknown {
   return value;
 }
 
-// The Python planner predates pinned revisions and per-rung extra files on a deployment, and the revision on a plan's
-// config: a deployment or plan that has none of them (every card the golden covers) is compared without those keys.
+// The Python planner predates pinned revisions and per-rung extra files on a deployment, the revision on a plan's config,
+// and the speech load mode (task #199): a deployment or plan that has none of them and a plan whose mode is the family's
+// default (every card the golden covers) are compared without those keys.
 function withoutNewDefaults(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutNewDefaults);
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value)
-      .filter(([k, v]) => !((k === 'revision' && v === null) || (k === 'extra_files' && Array.isArray(v) && v.length === 0)
-        || (k === 'tts_revision' && v === '')))
+      .filter(([k, v]) => !((k === 'revision' && (v === null || v === '')) || (k === 'extra_files' && Array.isArray(v) && v.length === 0)
+        || (k === 'tts_revision' && v === '') || (k === 'tts_mode' && v === 0)))
       .map(([k, v]) => [k, withoutNewDefaults(v)]));
   }
   return value;
@@ -56,6 +57,24 @@ const answer = (run: () => unknown): unknown => {
 };
 
 const card = (id: string): ModelBase => (asrModel(id) ?? translateModel(id) ?? ttsModel(id))!;
+
+// A deliberate change since the port (owner, card 7e164bd7; task #199): these golden cards load offline although their
+// families stream, so each of their plans carries the speech load mode 1, which the Python planner predates.
+const OFFLINE_SINCE_PORT = new Set(['supertonic-3', 'index-tts2.5']);
+const loadsOffline = (result: unknown): unknown => (Array.isArray(result)
+  ? result.map((p: { config: Record<string, unknown> }) => ({ ...p, config: { ...p.config, tts_mode: 1 } }))
+  : result);
+// Task #213 (after the port): these golden cards load offline on a CPU deployment and stream on a GPU, so each of their
+// CPU plans carries the speech load mode 1.
+const CPU_OFFLINE_SINCE_PORT = new Set(['qwen3-tts-0.6b', 'qwen3-tts-1.7b', 'voxcpm1-0.5b', 'voxcpm2', 'irodori-tts-v4-small']);
+const loadsOfflineOnCpu = (result: unknown): unknown => (Array.isArray(result)
+  ? result.map((p: { tier: string; config: Record<string, unknown> }) => (p.tier === 'cpu' ? { ...p, config: { ...p.config, tts_mode: 1 } } : p))
+  : result);
+const expectedTts = (c: Case): unknown => {
+  if (OFFLINE_SINCE_PORT.has(c.model)) return loadsOffline(c.result);
+  if (CPU_OFFLINE_SINCE_PORT.has(c.model)) return loadsOfflineOnCpu(c.result);
+  return c.result;
+};
 const estBytes = (d: Deployment) => d.estBytes;
 const formatReady = () => true;
 
@@ -82,6 +101,6 @@ describe('the planner equals the Python planner', () => {
       case '_llamacpp_variant_row': got = answer(() => llamacppVariantRow(card(c.model), m, pin, 0, budget, new Set(), { estBytes })); break;
       default: throw new Error(`unknown fn ${c.fn}`);
     }
-    expect(got).toEqual(c.result);
+    expect(got).toEqual(c.fn === 'resolve_tts' ? expectedTts(c) : c.result);
   });
 });
