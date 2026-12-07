@@ -20,6 +20,9 @@ import type { SonioxSettings, SonioxVoiceCredentials } from './settings';
 import { nativeSocket, type OpenSocket } from './socket';
 import { LegSpeech, NO_TTS_KEY_MESSAGE } from './speech';
 
+/** The fastest fixed speed (engine × client) Soniox's speech keeps up with, ratio. */
+const SONIOX_SPEED_LIMIT = 1.6;
+
 export interface SonioxTtsUnitDeps {
   /** `new WebSocket(url)` in the app; a `FakeSocket` factory in tests. */
   openSocket?: OpenSocket;
@@ -46,9 +49,9 @@ function legEvents(events: SpeechEvents, home?: LegName): AdapterEvents {
   // `LegSpeech` calls none of these. One that did would be a programming error: said in the Logs, never dropped silently.
   const stray = (event: NotSpeech) => () => events.frame({ direction: 'in', type: 'tts.unexpected_event', payload: { event } });
   return {
-    audio: ({ pcm, ref, range }) => {
+    audio: ({ pcm, ref, range, speed }) => {
       // `LegSpeech` emits no audio without a ref; the speech contract has no place for one.
-      if (ref !== undefined) events.audio({ pcm, ref, ...(range ? { range } : {}), ...at });
+      if (ref !== undefined) events.audio({ pcm, ref, ...(range ? { range } : {}), ...(speed !== undefined ? { speed } : {}), ...at });
     },
     speechRanges: ({ ref, ranges }) => events.speechRanges({ ref, ranges, ...at }),
     degraded: ({ code, message, cause, reason }) => events.degraded({ code, message, ...(cause === undefined ? {} : { cause }), ...(reason === undefined ? {} : { reason }) }),
@@ -96,6 +99,7 @@ function startSonioxSpeech(openSocket: OpenSocket, request: SpeechStartRequest<S
     clientReferenceId: credentials.clientReferenceId,
     voice: config.voice,
     speed: config.speed,
+    ...(request.pacing ? { pacing: request.pacing } : {}),
     events: own,
     clock: request.clock,
     openSocket,
@@ -127,7 +131,7 @@ function startSonioxSpeech(openSocket: OpenSocket, request: SpeechStartRequest<S
         own.frame({ direction: 'out', type: 'tts.language_unsupported', payload: { language } });
         return;
       }
-      speech.speak(ref, text, span, wire, home === undefined ? undefined : homeEvents(home));
+      speech.speak(ref, text, span, wire, home === undefined ? undefined : homeEvents(home), home);
     },
     // One utterance is open at a time on a leg's voice: the row it belongs to needs no naming.
     endUtterance: () => speech.endUtterance(),
@@ -170,6 +174,7 @@ export function createSonioxTtsUnit(deps: SonioxTtsUnitDeps = {}): SonioxTtsUnit
       textInput: false,
       faceToFace: true,
       participantSpeech,
+      speedLimit: SONIOX_SPEED_LIMIT,
       speaks: sonioxSpeaks,
     }),
     build: (context, s, shared) => (context.speech ? sonioxTts(context, s, shared) : { ...sonioxTts(context, s, shared), off: true }),

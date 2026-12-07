@@ -13,6 +13,7 @@ import { refusalNotice } from '../plan/checks';
 import { planFromStores, subscribePlan } from '../plan/fromStores';
 import { accountOf, capabilitiesOf, checkStagesOf, providersIn, servesSpeech, transcriptionAccount, transcriptionProvider } from '../plan/read';
 import type { PlanRefusal } from '../plan/types';
+import { normalizeSpeed, type PlaybackSpeed } from '../audio/speed/setting';
 import type { AuthContext, UnitCapabilities } from '../run/types';
 import { reversedPair } from '../provider/languages';
 import type { AnyProvider, Platform, Readiness } from '../provider/types';
@@ -230,6 +231,7 @@ export function readShapeFromStores(auth: AuthContext): RunShape | null {
       faceToFace,
       { entries: useWordList.getState().entries, background: useWordList.getState().background },
       useTurnDetectionStore.getState().settings,
+      appSpeed.read(),
     ),
     auth,
     account,
@@ -338,6 +340,14 @@ export function watchLegsFromStores(): () => void {
 /** The microphone's mute, as it stands when the run asks: the runner's `micMuted`. */
 export const appMicMuted: { get(): boolean } = {
   get: () => useAudioStore.getState().isMicMuted,
+};
+
+/** The playback speed setting, as it stands when the run asks: the runner's `speed`. */
+export const appSpeed: { read(): PlaybackSpeed } = {
+  read: () => {
+    const st = useSettingsStore.getState();
+    return normalizeSpeed({ mode: st.playbackSpeedMode, max: st.autoMaxSpeed, fixed: st.fixedSpeed });
+  },
 };
 
 /** `keepReplayAudio`, live from the settings store: the runner's `replayAudio`. */

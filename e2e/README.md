@@ -77,6 +77,22 @@ fakes. It needs `E2E_LOCAL_PROFILE` (the models, about 3.5 GB, are downloaded in
 a hardware WebGPU adapter for the WebGPU recognizers, and for Local Native the native engine in `resources/native`
 (`npm run fetch:native`). `E2E_LOCAL_ASR` picks some of the recognizers.
 
+`playback-speed.spec.ts` plays the fake service's `flood` script (an exchange every two seconds, each with 2.6 s of speech holding a 0.6 s
+pause: speech arriving at 1.3 times real time) with diagnostic logs on, three times: in auto speed, at a fixed 1.0 and at a fixed 1.5 (the settings are seeded). In auto speed the Logs
+panel (read through its Copy button) must show `playback.speed` frames whose rate went above 1 and whose pauses were trimmed, and no
+`playback.speed.unavailable`: the stretch worker started in the built, `file://` page. At a fixed 1.0 nothing is trimmed or stretched; at a fixed 1.5 the summary says
+`speed_mode: 'fixed'` and the mean rate is 1.5.
+
+`real-playback-speed.spec.ts` (`@real`) is the same check against Soniox, English to Japanese, on a continuous English recording
+(`E2E_SPEED_SOURCE`, a 16-bit mono PCM WAV; `E2E_SONIOX_KEY`), once in auto speed and once at a fixed 1.0. Each run prints its
+`playback.speed.summary` and the per-ref engine factors as a `SPEED_RESULT` line and attaches them to the report; about four
+minutes of Soniox usage a run. The key is typed into Settings and deleted from the profile afterwards, as in `real-soniox.spec.ts`.
+In auto speed it asserts per ref that the per-clip engine factor times the client rate (the frame's `cap_max`) stays within the seeded maximum (the summary's `speed_setting`); it does not
+compare lag between the runs, since they receive different amounts of speech.
+
+The same stretch worker inside a browser extension page, under the extension's CSP, is checked by
+`scripts/dev/speed-probe/extension-csp-check.mts` (headed Chromium on the built `extension/dist`; the header says how to run it).
+
 `real-native-session.spec.ts` runs whole sessions on the native engine with small real models (Whisper base, Qwen 2.5 0.5B,
 Pocket TTS (English), MOSS-TTS-Nano; about 1.3 GB): all three stages native, Japanese to English, with the engine kept off the
 network (`HF_HUB_OFFLINE=1`), and the fake transcriber's English translated and read aloud in Japanese by the native engine.

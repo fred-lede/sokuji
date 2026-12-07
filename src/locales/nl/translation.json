@@ -39,7 +39,6 @@
     "queueConfiguration": "Audiobufferconfiguratie",
     "desiredQueueLevel": "Doel-audiobuffer",
     "maxQueueLevel": "Maximale audiobuffer",
-    "autoTempo": "Adaptieve Spraaksnelheid",
     "pushToTalk": "Push-to-Talk",
     "pushToTranslate": "Push-to-Translate",
     "systemInstructions": "Systeeminstructies",
@@ -159,9 +158,7 @@
     "localInferenceTurnDetectionTooltip": "Auto: lokale spraakactiviteitsdetectie detecteert spraak automatisch. \nPush-to-Talk: houd Spatie of de microfoonknop ingedrukt om audio handmatig te verzenden. \nPush-to-Translate: zoals Push-to-Talk, maar leidt uw onbewerkte microfoon door naar de virtuele microfoon wanneer inactief, zodat u direct kunt spreken zonder vertaling.",
     "noTtsModel": "Geen Spraaksynthese (TTS)-model voor {{language}}",
     "ttsNone": "Geen (alleen tekst)",
-    "ttsSettings": "Spraaksynthese (TTS)-instellingen",
     "ttsSpeakerId": "Spreker-ID",
-    "ttsSpeed": "Spraaksnelheid",
     "vadSettings": "VAD-instellingen",
     "vadSettingsTooltip": "Configuratie van spraakactiviteitsdetectie. Pas deze instellingen aan om spraakdetectie te optimaliseren voor uw omgeving.",
     "vadRestoreDefaults": "Herstellen",
@@ -441,6 +438,17 @@
     "captionMine": "Wat ik zeg, als spraak",
     "captionTheirs": "Wat de andere kant zegt, als spraak",
     "defaultPlaybackAid": "Geluiden aan mijn kant spelen hier af, tenzij een rij een eigen apparaat noemt; een geluid waarvan het eigen apparaat is losgekoppeld, speelt ook hier.",
+    "captionSpeed": "Afspeelsnelheid",
+    "speed": "Snelheid van de vertaalde spraak",
+    "speedTip": "Automatische snelheid: kort lange pauzes altijd in; als de vertaling meer dan 2 seconden achterloopt, wordt ook versneld tot je maximum, met dezelfde toonhoogte en zonder iets over te slaan. Vaste snelheid: speelt de hele sessie op één snelheid af, met dezelfde toonhoogte en met behoud van de pauzes.",
+    "speedAuto": "Automatische snelheid",
+    "speedFixed": "Vaste snelheid",
+    "speedFixedValue": "Snelheid",
+    "speedMax": "Maximale snelheid",
+    "speedAutoNote": "Kort lange pauzes altijd in; versnelt zolang de vertaling achterloopt, tot deze snelheid.",
+    "speedFixedNote": "De hele sessie speelt op deze snelheid; pauzes blijven behouden. 1,0× is de normale snelheid.",
+    "speedLimited": "{{service}} levert de vertaalde spraak maar tot een bepaalde snelheid: bij vaste snelheid speelt het hoogstens {{max}}× af.",
+    "speedNothingSpoken": "Er wordt niets uitgesproken, dus er is geen snelheid in te stellen. Je instelling blijft bewaard.",
     "captionReplay": "Opnieuw afspelen"
   },
   "auth": {
@@ -1446,7 +1454,7 @@
       "setsBeside": "Stelt in: {{mode}}-modus, de ander naast mij · {{output}}",
       "face-to-face-voice": {
         "title": "Face-to-facegesprek",
-        "desc": "Twee personen bij één computer, ieder in de eigen taal; ieder draagt één oordopje en hoort alleen de vertaling in de eigen taal."
+        "desc": "Twee personen bij één computer, ieder in de eigen taal; ieder draagt één oordopje en hoort alleen de vertaling in de eigen taal. Kies voor videogesprekken in plaats daarvan \"Online gesprek in twee richtingen\"."
       },
       "face-to-face-text": {
         "title": "Face-to-facegesprek, alleen ondertiteling",
@@ -1564,8 +1572,8 @@
         "title": "Hoe de ander u hoort",
         "content": "Uw vertaalde stem gaat naar een virtuele microfoon; kies deze als microfoon in uw vergader-app.",
         "content_extension": "Kies in Google Meet, Zoom of Teams \"Sokuji Virtual Microphone\" als uw microfoon. Sokuji voegt dit automatisch toe aan ondersteunde vergadersites.",
-        "content_electronLinux": "Sokuji heeft een virtuele microfoon aangemaakt op dit systeem. Kies deze als microfoon in uw vergader-app.",
-        "content_electronOther": "U heeft een virtuele audiokabel nodig (bijvoorbeeld VB-Cable). Stuur Sokuji's uitvoer hiernaartoe en kies deze als microfoon in uw vergader-app."
+        "content_electronLinux": "Sokuji heeft een virtuele microfoon aangemaakt op dit systeem: Sokuji_Virtual_Mic. Kies deze in uw vergader-app, zoals Teams, Zoom of Google Meet, als microfoon.",
+        "content_electronOther": "Sokuji spreekt uw vertaling uit in zijn virtuele microfoon: CABLE Output (VB-Audio Virtual Cable) op Windows, SokujiVirtualAudio op macOS. Kies deze in uw vergader-app, zoals Teams, Zoom of Google Meet, als microfoon."
       },
       "participant-source": {
         "title": "De stem van de ander",

@@ -39,7 +39,6 @@
     "queueConfiguration": "Ses Tamponu Yapılandırması",
     "desiredQueueLevel": "Hedef Ses Tamponu",
     "maxQueueLevel": "Maksimum Ses Tamponu",
-    "autoTempo": "Uyarlanabilir Konuşma Hızı",
     "pushToTalk": "Bas-Konuş",
     "pushToTranslate": "Bas-Çevir",
     "systemInstructions": "Sistem talimatları",
@@ -159,9 +158,7 @@
     "localInferenceTurnDetectionTooltip": "Otomatik: yerel ses etkinliği algılama, konuşmayı otomatik olarak algılar. \nBas-Konuş: ses göndermek için boşluk tuşunu veya mikrofon düğmesini basılı tutun. \nBas-Çevir: Bas-Konuş gibi ancak boştayken ham mikrofonunuzu sanal mikrofona yönlendirir, böylece çeviri olmadan doğrudan konuşabilirsiniz.",
     "noTtsModel": "{{language}} için Konuşma sentezi (TTS) modeli yok",
     "ttsNone": "Yok (yalnızca metin)",
-    "ttsSettings": "Konuşma sentezi (TTS) Ayarları",
     "ttsSpeakerId": "Konuşmacı Kimliği",
-    "ttsSpeed": "Konuşma Hızı",
     "vadSettings": "VAD Ayarları",
     "vadSettingsTooltip": "Ses etkinliği algılama yapılandırması. Ortamınız için ses algılamayı optimize etmek üzere bu ayarları düzenleyin.",
     "vadRestoreDefaults": "Varsayılana dön",
@@ -441,6 +438,17 @@
     "captionMine": "Söylediklerim, sesli",
     "captionTheirs": "Karşı tarafın söyledikleri, sesli",
     "defaultPlaybackAid": "Bir satır kendi cihazını belirtmedikçe benim tarafımdaki sesler burada çalar; kendi cihazı çıkarılmış bir ses de burada çalar.",
+    "captionSpeed": "Oynatma hızı",
+    "speed": "Çevrilen konuşmanın hızı",
+    "speedTip": "Otomatik hız: Uzun duraklamaları her zaman kısaltır; çeviri 2 saniyeden fazla geride kaldığında ayrıca belirlediğiniz en yüksek hıza kadar hızlandırır; ses perdesi değişmez, hiçbir şey atlanmaz. Sabit hız: Oturumun tamamını tek bir hızda, aynı ses perdesiyle ve duraklamalar korunarak oynatır.",
+    "speedAuto": "Otomatik hız",
+    "speedFixed": "Sabit hız",
+    "speedFixedValue": "Hız",
+    "speedMax": "En yüksek hız",
+    "speedAutoNote": "Uzun duraklamaları her zaman kısaltır; çeviri geride kaldığında bu hıza kadar hızlandırır.",
+    "speedFixedNote": "Oturumun tamamı bu hızda oynatılır; duraklamalar korunur. 1,0× normal hızdır.",
+    "speedLimited": "{{service}} çevrilmiş konuşmasını yalnızca belirli bir hıza kadar gönderir: sabit hızda en fazla {{max}}× oynatılır.",
+    "speedNothingSpoken": "Sesli okunan bir şey yok, bu yüzden ayarlanacak hız yok. Ayarınız korunur.",
     "captionReplay": "Tekrar dinleme"
   },
   "auth": {
@@ -1446,7 +1454,7 @@
       "setsBeside": "Ayar: {{mode}} modu, karşı taraf yanımda · {{output}}",
       "face-to-face-voice": {
         "title": "Yüz yüze konuşma",
-        "desc": "Aynı bilgisayarda iki kişi, her biri kendi dilinde konuşur; her biri tek kulaklık takar ve yalnızca kendi diline çeviriyi duyar."
+        "desc": "Aynı bilgisayarda iki kişi, her biri kendi dilinde konuşur; her biri tek kulaklık takar ve yalnızca kendi diline çeviriyi duyar. Görüntülü görüşmeler için bunun yerine \"Çevrimiçi karşılıklı konuşma\" seçeneğini seçin."
       },
       "face-to-face-text": {
         "title": "Yüz yüze konuşma, yalnızca altyazı",
@@ -1564,8 +1572,8 @@
         "title": "Karşı taraf sizi nasıl duyar",
         "content": "Çevrilmiş sesiniz bir sanal mikrofona gider; toplantı uygulamanızda mikrofon olarak onu seçin.",
         "content_extension": "Google Meet, Zoom veya Teams'te mikrofon olarak \"Sokuji Virtual Microphone\" öğesini seçin. Sokuji bunu desteklenen toplantı sitelerine otomatik olarak ekler.",
-        "content_electronLinux": "Sokuji bu sistemde bir sanal mikrofon oluşturdu. Toplantı uygulamanızda mikrofon olarak onu seçin.",
-        "content_electronOther": "Bir sanal ses kablosuna ihtiyacınız var (örneğin VB-Cable). Sokuji'nin çıkışını buna gönderin ve toplantı uygulamanızda mikrofon olarak onu seçin."
+        "content_electronLinux": "Sokuji bu sistemde Sokuji_Virtual_Mic adlı bir sanal mikrofon oluşturdu. Teams, Zoom veya Google Meet gibi toplantı uygulamanızda onu mikrofon olarak seçin.",
+        "content_electronOther": "Sokuji çevirinizi kendi sanal mikrofonuna seslendirir: Windows'ta CABLE Output (VB-Audio Virtual Cable), macOS'ta SokujiVirtualAudio. Teams, Zoom veya Google Meet gibi toplantı uygulamanızda onu mikrofon olarak seçin."
       },
       "participant-source": {
         "title": "Karşı tarafın sesi",

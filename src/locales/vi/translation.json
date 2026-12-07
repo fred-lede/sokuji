@@ -39,7 +39,6 @@
     "queueConfiguration": "Cấu hình bộ đệm âm thanh",
     "desiredQueueLevel": "Bộ đệm âm thanh mục tiêu",
     "maxQueueLevel": "Bộ đệm âm thanh tối đa",
-    "autoTempo": "Tốc độ nói thích ứng",
     "pushToTalk": "Nhấn để nói",
     "pushToTranslate": "Nhấn để dịch",
     "systemInstructions": "Hướng dẫn hệ thống",
@@ -159,9 +158,7 @@
     "localInferenceTurnDetectionTooltip": "Tự động: phát hiện hoạt động giọng nói cục bộ tự động nhận diện giọng nói. \nNhấn để nói: giữ phím Space hoặc nút micro để gửi âm thanh thủ công. \nNhấn để dịch: giống như Nhấn để nói, nhưng định tuyến micro gốc của bạn đến micro ảo khi không hoạt động để bạn có thể nói trực tiếp mà không cần dịch.",
     "noTtsModel": "Không có mô hình Tổng hợp giọng nói (TTS) cho {{language}}",
     "ttsNone": "Không (chỉ văn bản)",
-    "ttsSettings": "Cài đặt Tổng hợp giọng nói (TTS)",
     "ttsSpeakerId": "ID người nói",
-    "ttsSpeed": "Tốc độ nói",
     "vadSettings": "Cài đặt VAD",
     "vadSettingsTooltip": "Cấu hình phát hiện hoạt động giọng nói. Điều chỉnh các cài đặt này để tối ưu hóa phát hiện giọng nói cho môi trường của bạn.",
     "vadRestoreDefaults": "Khôi phục mặc định",
@@ -441,6 +438,17 @@
     "captionMine": "Điều tôi nói, thành tiếng",
     "captionTheirs": "Điều phía bên kia nói, thành tiếng",
     "defaultPlaybackAid": "Âm thanh phía tôi phát ở đây, trừ khi một hàng chọn thiết bị riêng; âm thanh có thiết bị riêng bị rút ra cũng phát ở đây.",
+    "captionSpeed": "Tốc độ phát",
+    "speed": "Tốc độ giọng dịch",
+    "speedTip": "Tự động chỉnh tốc độ: luôn rút ngắn các quãng nghỉ dài; khi bản dịch trễ hơn 2 giây, ứng dụng còn phát nhanh hơn, tối đa đến mức bạn đặt, giữ nguyên cao độ và không bỏ sót gì. Tốc độ cố định: phát cả phiên ở một tốc độ, giữ nguyên cao độ và các quãng nghỉ.",
+    "speedAuto": "Tự động chỉnh tốc độ",
+    "speedFixed": "Tốc độ cố định",
+    "speedFixedValue": "Tốc độ",
+    "speedMax": "Tốc độ tối đa",
+    "speedAutoNote": "Luôn rút ngắn các quãng nghỉ dài; phát nhanh hơn khi bản dịch đang trễ, tối đa đến tốc độ này.",
+    "speedFixedNote": "Cả phiên được phát ở tốc độ này; các quãng nghỉ được giữ nguyên. 1,0× là tốc độ bình thường.",
+    "speedLimited": "{{service}} gửi giọng dịch với tốc độ có giới hạn: ở tốc độ cố định, phát tối đa {{max}}×.",
+    "speedNothingSpoken": "Không có gì được đọc to nên không có tốc độ nào để chỉnh. Cài đặt của bạn vẫn được giữ.",
     "captionReplay": "Phát lại"
   },
   "auth": {
@@ -1446,7 +1454,7 @@
       "setsBeside": "Áp dụng: chế độ {{mode}}, người kia ngồi cạnh bạn · {{output}}",
       "face-to-face-voice": {
         "title": "Nói chuyện trực tiếp",
-        "desc": "Hai người ngồi chung một máy tính, mỗi người nói tiếng của mình; mỗi người đeo một bên tai nghe và chỉ nghe bản dịch sang tiếng của mình."
+        "desc": "Hai người ngồi chung một máy tính, mỗi người nói tiếng của mình; mỗi người đeo một bên tai nghe và chỉ nghe bản dịch sang tiếng của mình. Với cuộc gọi video, hãy chọn \"Trò chuyện online hai chiều\"."
       },
       "face-to-face-text": {
         "title": "Nói chuyện trực tiếp, chỉ phụ đề",
@@ -1564,8 +1572,8 @@
         "title": "Cách đối phương nghe bạn",
         "content": "Giọng nói đã dịch của bạn được gửi đến micro ảo; hãy chọn nó làm micro trong ứng dụng họp của bạn.",
         "content_extension": "Trong Google Meet, Zoom hoặc Teams, hãy chọn \"Sokuji Virtual Microphone\" làm micro của bạn. Sokuji tự động thêm nó vào các trang họp được hỗ trợ.",
-        "content_electronLinux": "Sokuji đã tạo một micro ảo trên hệ thống này. Hãy chọn nó làm micro trong ứng dụng họp của bạn.",
-        "content_electronOther": "Bạn cần một cáp âm thanh ảo (ví dụ VB-Cable). Gửi đầu ra của Sokuji đến đó, và chọn nó làm micro trong ứng dụng họp của bạn."
+        "content_electronLinux": "Sokuji đã tạo một micro ảo trên hệ thống này: Sokuji_Virtual_Mic. Trong ứng dụng họp của bạn, như Teams, Zoom hoặc Google Meet, hãy chọn nó làm micro.",
+        "content_electronOther": "Sokuji đọc bản dịch của bạn vào micro ảo của nó: CABLE Output (VB-Audio Virtual Cable) trên Windows, SokujiVirtualAudio trên macOS. Trong ứng dụng họp của bạn, như Teams, Zoom hoặc Google Meet, hãy chọn nó làm micro."
       },
       "participant-source": {
         "title": "Giọng nói của đối phương",

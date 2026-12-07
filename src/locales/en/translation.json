@@ -39,7 +39,6 @@
     "queueConfiguration": "Audio Buffer Configuration",
     "desiredQueueLevel": "Target Audio Buffer",
     "maxQueueLevel": "Max Audio Buffer",
-    "autoTempo": "Adaptive Speech Speed",
     "pushToTalk": "Push-to-Talk",
     "pushToTranslate": "Push-to-Translate",
     "systemInstructions": "System Instructions",
@@ -159,9 +158,7 @@
     "localInferenceTurnDetectionTooltip": "Auto: local Voice Activity Detection automatically detects speech. \nPush-to-Talk: hold Space or the mic button to send audio manually. \nPush-to-Translate: like Push-to-Talk, but routes your raw mic to the virtual mic when idle so you can speak directly without translation.",
     "noTtsModel": "No Speech Synthesis (TTS) model for {{language}}",
     "ttsNone": "None (text only)",
-    "ttsSettings": "Speech Synthesis (TTS) Settings",
     "ttsSpeakerId": "Speaker ID",
-    "ttsSpeed": "Speech Speed",
     "vadSettings": "VAD Settings",
     "vadSettingsTooltip": "Voice Activity Detection configuration. Adjust these settings to optimize speech detection for your environment.",
     "vadRestoreDefaults": "Restore defaults",
@@ -441,6 +438,17 @@
     "captionMine": "What I say, as speech",
     "captionTheirs": "What the other side says, as speech",
     "defaultPlaybackAid": "Sounds on my side play here unless a row names its own device; a sound whose own device is unplugged plays here too.",
+    "captionSpeed": "Playback speed",
+    "speed": "Speed of the translated speech",
+    "speedTip": "Auto speed: always shortens long pauses; when the translation is more than 2 seconds behind, also speeds up, up to your maximum, at the same pitch, skipping nothing. Fixed speed: plays the whole session at one speed, at the same pitch, with pauses kept.",
+    "speedAuto": "Auto speed",
+    "speedFixed": "Fixed speed",
+    "speedFixedValue": "Speed",
+    "speedMax": "Maximum speed",
+    "speedAutoNote": "Always shortens long pauses; speeds up while the translation is behind, up to this speed.",
+    "speedFixedNote": "The whole session plays at this speed; pauses are kept. 1.0× is normal speed.",
+    "speedLimited": "{{service}} sends its translated speech only so fast: fixed speed plays at most {{max}}×.",
+    "speedNothingSpoken": "Nothing is spoken, so there is no speed to set. Your setting is kept.",
     "captionReplay": "Replay"
   },
   "auth": {
@@ -895,7 +903,7 @@
       },
       "face-to-face-voice": {
         "title": "Face-to-face conversation",
-        "desc": "Two people at one computer, each speaking their own language; each wears one earbud and hears only the translation into their language."
+        "desc": "Two people at one computer, each speaking their own language; each wears one earbud and hears only the translation into their language. For video calls, choose \"Two-way online conversation\" instead."
       },
       "face-to-face-text": {
         "title": "Face-to-face conversation, subtitles only",
@@ -1013,8 +1021,8 @@
         "title": "How the other side hears you",
         "content": "Your translated voice goes to a virtual microphone; pick it as the mic in your meeting app.",
         "content_extension": "In Google Meet, Zoom or Teams, choose \"Sokuji Virtual Microphone\" as your microphone. Sokuji adds it to supported meeting sites automatically.",
-        "content_electronLinux": "Sokuji created a virtual microphone on this system. Choose it as the microphone in your meeting app.",
-        "content_electronOther": "You need a virtual audio cable (for example VB-Cable). Send Sokuji's output to it, and choose it as the microphone in your meeting app."
+        "content_electronLinux": "Sokuji created a virtual microphone on this system: Sokuji_Virtual_Mic. In your meeting app, such as Teams, Zoom or Google Meet, choose it as the microphone.",
+        "content_electronOther": "Sokuji speaks your translation into its virtual microphone: CABLE Output (VB-Audio Virtual Cable) on Windows, SokujiVirtualAudio on macOS. In your meeting app, such as Teams, Zoom or Google Meet, choose it as the microphone."
       },
       "participant-source": {
         "title": "The other side's voice",

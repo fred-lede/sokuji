@@ -141,6 +141,7 @@ export class CompositeLeg {
         clock: request.clock,
         signal: request.signal,
         counts,
+        ...(request.pacing ? { pacing: request.pacing } : {}),
       }, this.voiceEvents());
       this.voiceState = 'live';
       // An open never rejects by the contract; one that does is speech lost, not a failed leg: the voice is
@@ -242,10 +243,10 @@ export class CompositeLeg {
   /** What the voice says of itself names its stage (`runStage`), so the run files its errors under the unit that speaks. */
   private voiceEvents(): SpeechEvents {
     return {
-      audio: ({ pcm, ref, range, home }) => {
+      audio: ({ pcm, ref, range, home, speed }) => {
         if (this.voiceState !== 'live') return;
         const row = this.row(home);
-        row?.rowAudio({ pcm, ref, ...(range ? { range } : {}), ...(row === this ? {} : { voice: this.name }) });
+        row?.rowAudio({ pcm, ref, ...(range ? { range } : {}), ...(speed !== undefined ? { speed } : {}), ...(row === this ? {} : { voice: this.name }) });
       },
       speechRanges: ({ ref, ranges, home }) => {
         if (this.voiceState === 'live') this.row(home)?.rowRanges({ ref, ranges });

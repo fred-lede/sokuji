@@ -22,7 +22,7 @@ const REVERSED: SharedSettings = { ...SHARED, reversed: () => true };
 const BACK = { ...AUTO_CTX, direction: { source: 'ja', target: 'en' } };
 
 /** A recorded session of the unit, its socket not opened yet: `opening` is its `open()`. */
-function create(over: { leg?: LegName; credentials?: SonioxCredentials | SonioxVoiceCredentials; config?: SonioxTtsConfig; counts?: Map<Ref, number> } = {}) {
+function create(over: { pacing?: SpeechStartRequest<unknown, unknown>['pacing']; leg?: LegName; credentials?: SonioxCredentials | SonioxVoiceCredentials; config?: SonioxTtsConfig; counts?: Map<Ref, number> } = {}) {
   const clock = createVirtualClock(0);
   const sockets = fakeSockets();
   const unit = createSonioxTtsUnit({ openSocket: sockets.create });
@@ -35,6 +35,7 @@ function create(over: { leg?: LegName; credentials?: SonioxCredentials | SonioxV
     clock,
     signal: new AbortController().signal,
     counts,
+    ...(over.pacing ? { pacing: over.pacing } : {}),
   };
   const { session, log } = recordSpeech(unit.startSpeech!, request);
   const opening = session.open();
@@ -70,25 +71,25 @@ describe("Soniox's speech unit", () => {
   });
 
   it('says what the voice can do; whether the participant speaks is its definition\'s to say', () => {
-    const can = { speech: 'optional', turns: ['auto', 'manual'], boundaries: 'provider', textInput: false, faceToFace: true, speaks: sonioxSpeaks };
+    const can = { speech: 'optional', turns: ['auto', 'manual'], boundaries: 'provider', textInput: false, faceToFace: true, speedLimit: 1.6, speaks: sonioxSpeaks };
     expect(sonioxTtsUnit.capabilities(SONIOX_DEFAULTS)).toEqual({ ...can, participantSpeech: true });
     expect(sonioxTtsUnitFor({ participantSpeech: true }).capabilities(SONIOX_DEFAULTS)).toEqual({ ...can, participantSpeech: true });
     expect(sonioxTtsUnitFor({ participantSpeech: false }).capabilities(SONIOX_DEFAULTS)).toEqual({ ...can, participantSpeech: false });
   });
 
-  it("builds the leg's voice and speed, for the speaker's leg and the participant's", () => {
-    const cases: Array<[SonioxSettings, speaker: SonioxTtsConfig, participant: SonioxTtsConfig]> = [
-      [SONIOX_DEFAULTS, { voice: 'Adrian', speed: 1 }, { voice: 'Grace', speed: 1 }],
-      [{ ...SONIOX_DEFAULTS, voice: 'Maya', participantVoice: 'Noah', ttsSpeed: 1.2 }, { voice: 'Maya', speed: 1.2 }, { voice: 'Noah', speed: 1.2 }],
+  it("builds the leg's voice and the run's fixed speed within Soniox's range, for the speaker's leg and the participant's", () => {
+    const at = (fixed: number): SharedSettings => ({ ...SHARED, speed: { mode: 'fixed', max: 1.5, fixed } });
+    const cases: Array<[SonioxSettings, SharedSettings, speaker: SonioxTtsConfig, participant: SonioxTtsConfig]> = [
+      [SONIOX_DEFAULTS, SHARED, { voice: 'Adrian', speed: 1 }, { voice: 'Grace', speed: 1 }],
+      [{ ...SONIOX_DEFAULTS, voice: 'Maya', participantVoice: 'Noah' }, at(1.2), { voice: 'Maya', speed: 1.2 }, { voice: 'Noah', speed: 1.2 }],
       // The participant's choice is the speaker's own: the two never sound alike.
-      [{ ...SONIOX_DEFAULTS, voice: 'Maya', participantVoice: 'Maya' }, { voice: 'Maya', speed: 1 }, { voice: 'Grace', speed: 1 }],
-      [{ ...SONIOX_DEFAULTS, region: 'eu', voiceEu: 'Nina', ttsSpeed: 9 }, { voice: 'Nina', speed: 1.3 }, { voice: 'Grace', speed: 1.3 }],
-      [{ ...SONIOX_DEFAULTS, ttsSpeed: 0.1 }, { voice: 'Adrian', speed: 0.7 }, { voice: 'Grace', speed: 0.7 }],
-      [{ ...SONIOX_DEFAULTS, ttsSpeed: Number.NaN }, { voice: 'Adrian', speed: 1 }, { voice: 'Grace', speed: 1 }],
+      [{ ...SONIOX_DEFAULTS, voice: 'Maya', participantVoice: 'Maya' }, SHARED, { voice: 'Maya', speed: 1 }, { voice: 'Grace', speed: 1 }],
+      [{ ...SONIOX_DEFAULTS, region: 'eu', voiceEu: 'Nina' }, at(2), { voice: 'Nina', speed: 1.3 }, { voice: 'Grace', speed: 1.3 }],
+      [SONIOX_DEFAULTS, at(0.5), { voice: 'Adrian', speed: 0.7 }, { voice: 'Grace', speed: 0.7 }],
     ];
-    for (const [s, speaker, participant] of cases) {
-      expect(sonioxTtsUnit.build(AUTO_CTX, s, SHARED)).toEqual(speaker);
-      expect(sonioxTtsUnit.build(BACK, s, REVERSED)).toEqual(participant);
+    for (const [s, shared, speaker, participant] of cases) {
+      expect(sonioxTtsUnit.build(AUTO_CTX, s, shared)).toEqual(speaker);
+      expect(sonioxTtsUnit.build(BACK, s, { ...shared, reversed: REVERSED.reversed })).toEqual(participant);
       expect(sonioxTtsUnit.describe(speaker)).toEqual({ ttsModel: 'tts-rt-v2' });
     }
   });
@@ -364,5 +365,36 @@ describe("the languages Soniox's voice speaks", () => {
   });
   it('is the same on both definitions', () => {
     expect(sonioxTtsUnitFor({ participantSpeech: false }).capabilities(SONIOX_DEFAULTS).speaks!('eu')).toBe(true);
+  });
+});
+
+describe('the speech unit’s auto-speed pacing (design §6.5)', () => {
+  it('hands the request’s pacing to its streams: a row of the other leg is asked on its home leg, and the answer is the stream’s speed', async () => {
+    const asked: Array<[string, string, number, number]> = [];
+    const { session, tts } = await setup({ leg: 'participant', config: { voice: 'Adrian', speed: 1.1 }, pacing: { speedFor: (o) => { asked.push([o.voice, o.leg, o.ref, o.speed]); return 1.3; } } });
+    session.speak(7, 'Hola.', [0, 5], 'es', 'speaker');
+    tts().receive(terminated('utt-1-1'));
+    session.speak(8, 'Adiós.', [0, 6], 'es');
+    expect(asked).toEqual([['participant', 'speaker', 7, 1.1], ['participant', 'participant', 8, 1.1]]);
+    expect(tts().sentJson<Json>().filter((m) => m.model).map((m) => m.speed)).toEqual([1.3, 1.3]);
+  });
+
+  it('states the speed each stream was opened at on its audio: the config’s, or the pacing’s', async () => {
+    const plain = await setup({ config: { voice: 'Adrian', speed: 1.3 } });
+    plain.session.speak(1, 'Hello.', [0, 6], 'en');
+    plain.tts().receive(chunk('utt-1-1', 240));
+    expect(audioOf(plain.log).map((a) => a.speed)).toEqual([1.3]);
+
+    const paced = await setup({ config: { voice: 'Adrian', speed: 1 }, pacing: { speedFor: () => 1.2 } });
+    paced.session.speak(2, 'Hello.', [0, 6], 'en');
+    paced.tts().receive(chunk('utt-1-1', 240));
+    expect(audioOf(paced.log).map((a) => a.speed)).toEqual([1.2]);
+  });
+
+  it('a stream opened at 1 states 1', async () => {
+    const { session, tts, log } = await setup();
+    session.speak(1, 'Hello.', [0, 6], 'en');
+    tts().receive(chunk('utt-1-1', 240));
+    expect(audioOf(log).map((a) => a.speed)).toEqual([1]);
   });
 });

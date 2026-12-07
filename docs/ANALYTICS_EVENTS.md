@@ -91,6 +91,39 @@ This document provides a comprehensive overview of all analytics events tracked 
 - `segmentation_model_calls` (object, optional): Punctuation model calls, keyed by leg, e.g. `{ speaker: 40 }`
 - `segmentation_terminals_per_100` (object, optional): Sentence terminals per 100 raw characters, keyed `<leg>_<asr model>_<language>` — the measure of where punctuation is actually absent. Measured on the ASR's own text, before the stage inserts anything. The ASR model is `unknown` for a provider that names no model of its own; `provider` above is what tells those apart. Only sessions where the stage was active report this at all, so read it against `sentence_segmentation_active` on the matching `translation_session_start`.
 
+### `playback_speed`
+**Description**: Sent at the end of a session, just before `translation_session_end`, once per voice that played translated speech (none for a voice that played nothing). It says how far playback fell behind and what auto speed (trimming long pauses, speeding playback up to the chosen maximum) did about it. Reported in fixed mode too (`speed_mode: fixed`). There the rates are the client's stretch only, as actually played. Its target is the fixed speed, capped at the service's speed limit when it has one, over the speed the engine already spoke at. A clip the stage could not stretch in time (for example a short clip still in the stretcher's start-up when the wait for more audio ran out) plays at 1 and counts as 1. A voice that spoke at the fixed speed itself (Edge, Local Inference, a Local Native voice that honours speed) reports 1, and Soniox at fixed 1.5 (engine 1.3) about 1.15. Numbers, booleans and ids only; never text. Seconds are rounded to 0.01, milliseconds to integers.  
+**Properties**:
+- `session_id` (string): Unique session identifier
+- `provider` (string): The provider that transcribes
+- `stages` (object, optional): Who serves each stage (`transcription`, `translation`, `speech`)
+- `channel` (string): The voice, `speaker` or `participant`
+- `speed_mode` (string): The playback speed mode the run used, `auto` or `fixed`
+- `speed_setting` (number): The mode's number: the highest total speed (1.1 to 2.0) in `auto`, the requested fixed speed (0.5 to 2.0) in `fixed`; a service with a speed limit plays at most that limit
+- `server_paced` (boolean): The voice's provider paces its own speech (false today: no provider supplies this)
+- `clips` (number): Clips the voice played
+- `received_s` (number): Seconds of speech received
+- `played_s` (number): Seconds of speech enqueued after trimming and stretching
+- `trimmed_s` (number): Seconds removed by trimming long pauses
+- `stretched_s` (number): Seconds of speech that went through the speed-up
+- `rate_mean` (number): The client playback rate, weighting each clip by its seconds left after trimming (all of a clip's seconds when nothing was trimmed); 1 when every clip played at the speed it was received, below 1 when the client slowed the received speech down (a fixed speed under 1× from a service that did not speak at it)
+- `rate_max` (number): The highest playback rate reached
+- `engine_rate_mean` (number, optional): The speed factor the provider's engine made the speech at, weighted the same way as `rate_mean`. Averaged over all of the voice's clips, counting a clip without an engine factor as 1. Only for a voice whose provider carried one (Soniox)
+- `engine_rate_max` (number, optional): The highest such factor
+- `hinted_refs` (number): Sentences that got a per-sentence speed-up hint
+- `stretch_entries` (number): Times the speed-up started on the voice
+- `stretch_exits` (number): Times it stopped
+- `starved_flushes` (number): Times the speed-up was flushed because the voice ran out of audio to hold
+- `backlog_p50_ms` / `backlog_p95_ms` / `backlog_max_ms` (number): Queued speech when each clip arrived (median, 95th percentile by nearest rank, maximum)
+- `lag_p50_ms` / `lag_p95_ms` / `lag_max_ms` (number, optional): How far behind its source each sentence's voice ended: the scheduled end of the sentence's last clip minus where its source's heard speech ended. Only where the source has heard pieces (Soniox, Local Inference, Local Native); absent otherwise
+- `lag_refs` (number): Sentences the lag figures cover
+- `arrival_rate` (number): Seconds of speech received per second between the first and last arrival; 0 with fewer than two clips
+- `arrival_rate_max_5s` (number): The most speech received in any 5 second window ending at an arrival, per second
+- `stretch_fallbacks` (number): Clips played at normal speed because the speed-up failed
+
+**Lag caveat**: for the two local providers the source span runs from the start of voice detection (with its pre-pad) to the end of it (after its trailing silence), so the source appears to end later than the speaker stopped, and lag reads smaller than it is. Soniox's span is word-accurate.  
+**Not the same as**: `translation_completed.latency_ms`, which measures text translation (item created to completed). Playback lag is how far the spoken translation trails the speaker.
+
 ### `translation_completed`
 **Description**: Individual translation completed  
 **Properties**:

@@ -9,7 +9,7 @@
  */
 import type { LegName } from '../conversation/types';
 import type { ClientDiagnosticCode } from '../diagnostics/clientDiagnostics';
-import type { AdapterFrame, Ref, SessionContext, TextRange } from './adapter';
+import type { AdapterFrame, EnginePacing, Ref, SessionContext, TextRange } from './adapter';
 import type { Clock } from './clock';
 
 export interface SpeechStartRequest<C, K> {
@@ -22,11 +22,16 @@ export interface SpeechStartRequest<C, K> {
   signal: AbortSignal;
   /** One counter of audio entries per row, shared by every voice that reads the row (spec §7.2). */
   counts: Map<Ref, number>;
+  /** Engine-side speed-up, for a voice whose stream speed is fixed for its life; absent: the user's speed. */
+  pacing?: EnginePacing;
 }
 
 export interface SpeechEvents {
-  /** `home`: the leg whose row this audio belongs to, when it is not this voice's leg. */
-  audio(e: { pcm: Int16Array; ref: Ref; range?: TextRange; home?: LegName }): void;
+  /**
+   * `home`: the leg whose row this audio belongs to, when it is not this voice's leg.
+   * `speed`: the speed the engine spoke this audio at, ratio. Absent: 1.
+   */
+  audio(e: { pcm: Int16Array; ref: Ref; range?: TextRange; home?: LegName; speed?: number }): void;
   speechRanges(e: { ref: Ref; ranges: ReadonlyArray<{ index: number; range: TextRange }>; home?: LegName }): void;
   /** Speech is degraded or gone; the session goes on. */
   degraded(e: { code: ClientDiagnosticCode; message: string; cause?: unknown; reason?: string; params?: Record<string, string | number> }): void;

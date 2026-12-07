@@ -19,19 +19,11 @@ beforeEach(() => {
 });
 
 describe('LocalNativeSettingsView', () => {
-  it('offers the speed only where the target has a native voice', () => {
-    const { rerender } = render(<LocalNativeSettingsView settings={LOCAL_NATIVE_DEFAULTS} update={vi.fn()} pair={{ source: 'ja', target: 'en' }} />);
+  it('has no speed slider, whatever the voice: the speed is the shared playback speed', () => {
+    useNativeModelStore.setState({ catalog: { 'mt-a': M('mt-a', 'translate', ['multi']), 'tts-a': { ...M('tts-a', 'tts', ['en']), speed: true } as NativeModelInfo }, statuses: { 'mt-a': 'ready', 'tts-a': 'ready' } });
+    const { container } = render(<LocalNativeSettingsView settings={LOCAL_NATIVE_DEFAULTS} update={vi.fn()} pair={{ source: 'ja', target: 'en' }} />);
     expect(screen.queryByLabelText('Speech Speed')).toBeNull();
-    useNativeModelStore.setState({ catalog: { 'mt-a': M('mt-a', 'translate', ['multi']), 'tts-a': M('tts-a', 'tts', ['en']) } });
-    rerender(<LocalNativeSettingsView settings={LOCAL_NATIVE_DEFAULTS} update={vi.fn()} pair={{ source: 'ja', target: 'en' }} />);
-    expect(screen.getByLabelText('Speech Speed')).toBeTruthy();
-  });
-
-  it('on the participant side, offers the speed where the language that side speaks has a voice', () => {
-    // The participant leg runs en → ja for the pair ja → en: it speaks Japanese.
-    useNativeModelStore.setState({ catalog: { 'mt-a': M('mt-a', 'translate', ['multi']), 'tts-ja': M('tts-ja', 'tts', ['ja']) } });
-    render(<LocalNativeSettingsView settings={LOCAL_NATIVE_DEFAULTS} update={vi.fn()} pair={{ source: 'ja', target: 'en' }} legs={['participant']} />);
-    expect(screen.getByLabelText('Speech Speed')).toBeTruthy();
+    expect(container.querySelectorAll('input[type="range"]')).toHaveLength(0);
   });
 
   it('shows the translation prompt control (#526 decides whether it is enabled)', () => {

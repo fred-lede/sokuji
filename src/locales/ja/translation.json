@@ -39,7 +39,6 @@
     "queueConfiguration": "音声バッファ設定",
     "desiredQueueLevel": "目標音声バッファ",
     "maxQueueLevel": "最大音声バッファ",
-    "autoTempo": "適応的な話速",
     "pushToTalk": "プッシュトゥトーク",
     "pushToTranslate": "プッシュトゥトランスレート",
     "systemInstructions": "システム指示",
@@ -159,9 +158,7 @@
     "localInferenceTurnDetectionTooltip": "自動：ローカル音声活動検出が自動的に発話を検出します。\nプッシュトゥトーク：スペースまたはマイクボタンを押して音声を手動で送信します。\nプッシュトゥトランスレート：プッシュトゥトークと同様ですが、アイドル時に生のマイク音声を仮想マイクへパススルーするので、翻訳せずに直接話せます。",
     "noTtsModel": "{{language}} の音声合成（TTS）モデルがありません",
     "ttsNone": "なし（テキストのみ）",
-    "ttsSettings": "音声合成（TTS）設定",
     "ttsSpeakerId": "スピーカーID",
-    "ttsSpeed": "話速",
     "vadSettings": "VAD設定",
     "vadSettingsTooltip": "音声活動検出の設定。環境に合わせて音声検出を最適化するためにこれらの設定を調整してください。",
     "vadRestoreDefaults": "デフォルトに戻す",
@@ -441,6 +438,17 @@
     "captionMine": "自分の発言を音声で",
     "captionTheirs": "相手の発言を音声で",
     "defaultPlaybackAid": "自分側の音は、行ごとに専用のデバイスを指定しない限りここで再生されます。専用のデバイスが外れた音もここで再生されます。",
+    "captionSpeed": "再生速度",
+    "speed": "翻訳音声の速さ",
+    "speedTip": "自動調速：間が長いときは常に短くします。翻訳が 2 秒より遅れると、さらに最大速度まで速く再生します。音の高さは変わらず、内容も飛ばしません。固定速度：セッション全体を同じ速さで再生します。音の高さは変わらず、間もそのままです。",
+    "speedAuto": "自動調速",
+    "speedFixed": "固定速度",
+    "speedFixedValue": "速さ",
+    "speedMax": "最大速度",
+    "speedAutoNote": "間が長いときは常に短くします。翻訳が遅れている間は、この速度まで速く再生します。",
+    "speedFixedNote": "セッション全体をこの速さで再生し、間はそのまま残ります。1.0× が通常の速さです。",
+    "speedLimited": "{{service}} が送ってくる翻訳音声の速さには限りがあります。固定速度で再生できるのは最大 {{max}}× までです。",
+    "speedNothingSpoken": "読み上げがないため、設定する速さがありません。設定は保持されます。",
     "captionReplay": "再生し直し"
   },
   "auth": {
@@ -1446,7 +1454,7 @@
       "setsBeside": "設定内容：{{mode}}モード、相手は隣 · {{output}}",
       "face-to-face-voice": {
         "title": "対面で会話",
-        "desc": "2 人が 1 台のパソコンでそれぞれの言語で話し、各自が片耳のイヤホンで自分の言語の翻訳だけを聞きます。"
+        "desc": "2 人が 1 台のパソコンでそれぞれの言語で話し、各自が片耳のイヤホンで自分の言語の翻訳だけを聞きます。ビデオ通話では「オンラインで双方向に会話」を選んでください。"
       },
       "face-to-face-text": {
         "title": "対面で会話（字幕のみ）",
@@ -1564,8 +1572,8 @@
         "title": "相手にはどう聞こえるか",
         "content": "翻訳音声は仮想マイクに送られます。会議アプリでそれをマイクとして選んでください。",
         "content_extension": "Google Meet、Zoom、Teams で「Sokuji Virtual Microphone」をマイクに選んでください。対応する会議サイトには Sokuji が自動で追加します。",
-        "content_electronLinux": "Sokuji がこのシステムに仮想マイクを作成しました。会議アプリでそれをマイクに選んでください。",
-        "content_electronOther": "仮想オーディオケーブル（例：VB-Cable）が必要です。Sokuji の出力をそこへ送り、会議アプリでそれをマイクに選んでください。"
+        "content_electronLinux": "Sokuji がこのシステムに仮想マイク Sokuji_Virtual_Mic を作成しました。Teams、Zoom、Google Meet などの会議アプリで、それをマイクに選んでください。",
+        "content_electronOther": "Sokuji は翻訳を仮想マイクに送ります（Windows では CABLE Output (VB-Audio Virtual Cable)、macOS では SokujiVirtualAudio）。Teams、Zoom、Google Meet などの会議アプリで、それをマイクに選んでください。"
       },
       "participant-source": {
         "title": "相手の声",

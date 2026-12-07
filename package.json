@@ -1,7 +1,7 @@
 {
   "name": "sokuji",
   "productName": "Sokuji",
-  "version": "0.53.1",
+  "version": "0.54.0",
   "nativeVersion": "1.6.0",
   "private": true,
   "main": "dist-electron/main.js",
@@ -203,6 +203,7 @@
     "dev": "vite",
     "build": "vite build",
     "check:lindera-wasm": "node scripts/check-lindera-assets.mjs build extension/dist",
+    "check:stretch-wasm": "node scripts/check-stretch-assets.mjs build extension/dist",
     "build:audio-host": "node scripts/build-audio-host.js",
     "preview": "vite preview",
     "test": "vitest",

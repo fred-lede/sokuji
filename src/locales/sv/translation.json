@@ -39,7 +39,6 @@
     "queueConfiguration": "Ljudbuffertkonfiguration",
     "desiredQueueLevel": "Målljudbuffert",
     "maxQueueLevel": "Maximal ljudbuffert",
-    "autoTempo": "Adaptiv Talhastighet",
     "pushToTalk": "Push-to-Talk",
     "pushToTranslate": "Push-to-Translate",
     "systemInstructions": "Systeminstruktioner",
@@ -159,9 +158,7 @@
     "localInferenceTurnDetectionTooltip": "Auto: lokal röstaktivitetsdetektering upptäcker tal automatiskt. \nPush-to-Talk: håll ned mellanslag eller mikrofonknappen för att skicka ljud manuellt. \nPush-to-Translate: som Push-to-Talk, men dirigerar din råa mikrofon till den virtuella mikrofonen när inaktiv så att du kan tala direkt utan översättning.",
     "noTtsModel": "Ingen Talsyntes (TTS)-modell för {{language}}",
     "ttsNone": "Ingen (endast text)",
-    "ttsSettings": "Talsyntes (TTS)-inställningar",
     "ttsSpeakerId": "Talar-ID",
-    "ttsSpeed": "Talhastighet",
     "vadSettings": "VAD-inställningar",
     "vadSettingsTooltip": "Konfiguration av röstaktivitetsdetektering. Justera dessa inställningar för att optimera taligenkänning för din miljö.",
     "vadRestoreDefaults": "Återställ",
@@ -441,6 +438,17 @@
     "captionMine": "Det jag säger, som tal",
     "captionTheirs": "Det den andra sidan säger, som tal",
     "defaultPlaybackAid": "Ljud på min sida spelas här om inte en rad anger en egen enhet; ett ljud vars egen enhet kopplats ur spelas också här.",
+    "captionSpeed": "Uppspelningshastighet",
+    "speed": "Hastighet på det översatta talet",
+    "speedTip": "Automatisk hastighet: förkortar alltid långa pauser; när översättningen ligger mer än 2 sekunder efter går uppspelningen dessutom snabbare, upp till din maxhastighet, med samma tonhöjd och utan att hoppa över något. Fast hastighet: hela sessionen spelas upp i en enda hastighet, med samma tonhöjd och med pauserna kvar.",
+    "speedAuto": "Automatisk hastighet",
+    "speedFixed": "Fast hastighet",
+    "speedFixedValue": "Hastighet",
+    "speedMax": "Maxhastighet",
+    "speedAutoNote": "Förkortar alltid långa pauser; går snabbare medan översättningen ligger efter, upp till denna hastighet.",
+    "speedFixedNote": "Hela sessionen spelas upp i denna hastighet; pauserna behålls. 1,0× är normal hastighet.",
+    "speedLimited": "{{service}} skickar sitt översatta tal bara upp till en viss hastighet: med fast hastighet spelas det upp högst {{max}}×.",
+    "speedNothingSpoken": "Inget talas, så det finns ingen hastighet att ställa in. Din inställning behålls.",
     "captionReplay": "Uppspelning"
   },
   "auth": {
@@ -1446,7 +1454,7 @@
       "setsBeside": "Anger: {{mode}}-läge, den andra bredvid mig · {{output}}",
       "face-to-face-voice": {
         "title": "Samtal ansikte mot ansikte",
-        "desc": "Två personer vid en dator, var och en talar sitt eget språk; var och en bär en hörsnäcka och hör bara översättningen till sitt språk."
+        "desc": "Två personer vid en dator, var och en talar sitt eget språk; var och en bär en hörsnäcka och hör bara översättningen till sitt språk. För videosamtal väljer du i stället \"Tvåvägs onlinesamtal\"."
       },
       "face-to-face-text": {
         "title": "Samtal ansikte mot ansikte, endast undertexter",
@@ -1564,8 +1572,8 @@
         "title": "Hur den andra sidan hör dig",
         "content": "Din översatta röst går till en virtuell mikrofon; välj den som mikrofon i din mötesapplikation.",
         "content_extension": "I Google Meet, Zoom eller Teams, välj \"Sokuji Virtual Microphone\" som din mikrofon. Sokuji lägger till den automatiskt på webbplatser för möten som stöds.",
-        "content_electronLinux": "Sokuji skapade en virtuell mikrofon på det här systemet. Välj den som mikrofon i din mötesapplikation.",
-        "content_electronOther": "Du behöver en virtuell ljudkabel (till exempel VB-Cable). Skicka Sokujis utmatning till den, och välj den som mikrofon i din mötesapplikation."
+        "content_electronLinux": "Sokuji skapade en virtuell mikrofon på det här systemet: Sokuji_Virtual_Mic. Välj den som mikrofon i din mötesapplikation, till exempel Teams, Zoom eller Google Meet.",
+        "content_electronOther": "Sokuji läser upp din översättning i sin virtuella mikrofon: CABLE Output (VB-Audio Virtual Cable) i Windows, SokujiVirtualAudio i macOS. Välj den som mikrofon i din mötesapplikation, till exempel Teams, Zoom eller Google Meet."
       },
       "participant-source": {
         "title": "Den andra sidans röst",

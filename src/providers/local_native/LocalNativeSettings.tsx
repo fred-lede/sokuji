@@ -1,17 +1,16 @@
 import { useMemo } from 'react';
-import { TranslationPromptControl, TtsSpeedControl } from '../../components/Settings/sections/LocalSettingsControls';
-import { hasNativeTts, supportsCustomPrompt } from '../../lib/local-inference/native/nativeCatalog';
+import { TranslationPromptControl } from '../../components/Settings/sections/LocalSettingsControls';
+import { supportsCustomPrompt } from '../../lib/local-inference/native/nativeCatalog';
 import { buildDefaultLocalPrompt } from '../../lib/local-inference/prompts';
 import type { SettingsProps } from '../../lib/provider/types';
-import { SP, TL } from '../../lib/lineup/types';
+import { TL } from '../../lib/lineup/types';
 import { StagePart } from '../../components/providers/stageParts';
 import { useNativeModelStore } from '../../stores/nativeModelStore';
 import { FALLBACK_PAIR, modeOfLegs } from './engineLegs';
 import type { LocalNativeSettings as S } from './settings';
 
 /**
- * Local Native's `Settings`: TTS speed, shown only where the target language
- * has a native voice, and the translation prompt, offered unless the
+ * Local Native's `Settings`: the translation prompt, offered unless the
  * translation model of the direction that runs owns its own prompt (#526). Its models are its
  * `Engine`; its VAD knobs are its `TurnDetection`.
  */
@@ -31,12 +30,6 @@ export function LocalNativeSettingsView({ settings, update, disabled = false, pa
   const promptSupported = supportsCustomPrompt(running.translation?.modelId ?? '');
   return (
     <>
-      {/* The side that runs speaks its own target: the participant side speaks the pair's source. */}
-      {hasNativeTts(mode === 'participant' ? source : target, catalog) && (
-        <StagePart stages={SP}>
-          <TtsSpeedControl value={settings.ttsSpeed} onChange={(ttsSpeed) => update({ ttsSpeed })} disabled={disabled} />
-        </StagePart>
-      )}
       <StagePart stages={TL}>
         <TranslationPromptControl
           useTemplateMode={settings.useTemplateMode}

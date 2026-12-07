@@ -1,4 +1,5 @@
 import type { TurnDetectionSettings } from '../turn/turnDetectionSettings';
+import { SPEED_OFF, type PlaybackSpeed } from '../audio/speed/setting';
 import type { LanguagePair, SessionWords, SharedSettings } from '../run/types';
 
 /**
@@ -17,11 +18,13 @@ export function buildSharedSettings(
   faceToFace = false,
   words?: SessionWords,
   turnDetection?: TurnDetectionSettings,
+  speed: PlaybackSpeed = SPEED_OFF,
 ): Omit<SharedSettings, 'models'> {
   const hasWords = !!words && (words.entries.length > 0 || words.background.trim() !== '');
   return {
     pauses,
     segmentation,
+    speed,
     reversed: (direction) => participant !== null && direction.source === participant.source && direction.target === participant.target,
     ...(faceToFace ? { faceToFace: true } : {}),
     ...(hasWords ? { words } : {}),

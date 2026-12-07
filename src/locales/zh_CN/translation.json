@@ -39,7 +39,6 @@
     "queueConfiguration": "音频缓冲区配置",
     "desiredQueueLevel": "目标音频缓冲区",
     "maxQueueLevel": "最大音频缓冲区",
-    "autoTempo": "自适应语速",
     "pushToTalk": "按住说话",
     "pushToTranslate": "按住翻译",
     "systemInstructions": "系统指令",
@@ -159,9 +158,7 @@
     "localInferenceTurnDetectionTooltip": "自动：本地语音活动检测自动识别语音。\n按住说话：按住空格键或麦克风按钮手动发送音频。\n按住翻译：与按住说话类似，但空闲时将原始麦克风音频直通到虚拟麦克风，你可以直接讲话而不进行翻译。",
     "noTtsModel": "没有 {{language}} 的语音合成（TTS）模型",
     "ttsNone": "无（仅文本）",
-    "ttsSettings": "语音合成（TTS）设置",
     "ttsSpeakerId": "说话人 ID",
-    "ttsSpeed": "语速",
     "vadSettings": "VAD 设置",
     "vadSettingsTooltip": "语音活动检测配置。调整这些设置以优化你环境中的语音检测。",
     "vadRestoreDefaults": "恢复默认",
@@ -441,6 +438,17 @@
     "captionMine": "我说的话，翻译成语音",
     "captionTheirs": "对方说的话，翻译成语音",
     "defaultPlaybackAid": "我这边的声音都从这里播放，除非某一行单独指定了设备；单独指定的设备拔掉时，也回到这里。",
+    "captionSpeed": "播放速度",
+    "speed": "译音的播放速度",
+    "speedTip": "自动调速：始终缩短过长的停顿；译文落后超过 2 秒时再加快播放，最快不超过你设定的最高速度，音调不变，不跳过任何内容。固定语速：整场会话以同一速度播放，音调不变，停顿保留。",
+    "speedAuto": "自动调速",
+    "speedFixed": "固定语速",
+    "speedFixedValue": "语速",
+    "speedMax": "最高速度",
+    "speedAutoNote": "始终缩短过长的停顿；译文落后时再加快播放，最快到此速度。",
+    "speedFixedNote": "整场会话都以此速度播放，停顿会保留。1.0× 即正常速度。",
+    "speedLimited": "{{service}} 送来的译音速度有限：固定语速最高按 {{max}}× 播放。",
+    "speedNothingSpoken": "没有朗读，所以无需设置速度。你的设置会保留。",
     "captionReplay": "回放"
   },
   "auth": {
@@ -1446,7 +1454,7 @@
       "setsBeside": "将设置：{{mode}}模式，对方在身边 · {{output}}",
       "face-to-face-voice": {
         "title": "面对面对话",
-        "desc": "两个人在同一台电脑前，各说各的语言；每人戴一只耳机，只听到翻译成自己语言的内容。"
+        "desc": "两个人在同一台电脑前，各说各的语言；每人戴一只耳机，只听到翻译成自己语言的内容。视频通话请选「在线双向对话」。"
       },
       "face-to-face-text": {
         "title": "面对面对话，只要字幕",
@@ -1564,8 +1572,8 @@
         "title": "对方怎么听到你",
         "content": "你的翻译语音会送到一个虚拟麦克风；在会议软件里把它选为麦克风。",
         "content_extension": "在 Google Meet、Zoom 或 Teams 里，把麦克风选为「Sokuji Virtual Microphone」。Sokuji 会自动把它加到支持的会议网站。",
-        "content_electronLinux": "Sokuji 已在本机创建了虚拟麦克风。在会议软件里把它选为麦克风。",
-        "content_electronOther": "需要一个虚拟声卡（例如 VB-Cable）。把 Sokuji 的输出接到它，再在会议软件里把它选为麦克风。"
+        "content_electronLinux": "Sokuji 已在本机创建了虚拟麦克风 Sokuji_Virtual_Mic。在 Teams、Zoom、Google Meet 等会议软件里把它选为麦克风。",
+        "content_electronOther": "Sokuji 会把翻译语音送进它的虚拟麦克风：Windows 上是 CABLE Output (VB-Audio Virtual Cable)，macOS 上是 SokujiVirtualAudio。在 Teams、Zoom、Google Meet 等会议软件里把它选为麦克风。"
       },
       "participant-source": {
         "title": "对方的声音",

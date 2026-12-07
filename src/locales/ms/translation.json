@@ -39,7 +39,6 @@
     "queueConfiguration": "Konfigurasi Penimbal Audio",
     "desiredQueueLevel": "Penimbal Audio Sasaran",
     "maxQueueLevel": "Penimbal Audio Maksimum",
-    "autoTempo": "Kelajuan Pertuturan Adaptif",
     "pushToTalk": "Tekan untuk Bercakap",
     "pushToTranslate": "Tekan untuk Terjemah",
     "systemInstructions": "Arahan sistem",
@@ -159,9 +158,7 @@
     "localInferenceTurnDetectionTooltip": "Auto: Pengesanan Aktiviti Suara tempatan mengesan pertuturan secara automatik. \nTekan untuk Bercakap: tahan kekunci Space atau butang mikrofon untuk menghantar audio secara manual. \nTekan untuk Terjemah: seperti Tekan untuk Bercakap, tetapi menghalakan mikrofon mentah anda ke mikrofon maya apabila tidak aktif supaya anda boleh bercakap secara langsung tanpa terjemahan.",
     "noTtsModel": "Tiada model Sintesis pertuturan (TTS) untuk {{language}}",
     "ttsNone": "Tiada (teks sahaja)",
-    "ttsSettings": "Tetapan Sintesis pertuturan (TTS)",
     "ttsSpeakerId": "ID Penutur",
-    "ttsSpeed": "Kelajuan Pertuturan",
     "vadSettings": "Tetapan VAD",
     "vadSettingsTooltip": "Konfigurasi Pengesanan Aktiviti Suara. Laraskan tetapan ini untuk mengoptimumkan pengesanan pertuturan bagi persekitaran anda.",
     "vadRestoreDefaults": "Pulihkan lalai",
@@ -441,6 +438,17 @@
     "captionMine": "Apa yang saya cakap, sebagai suara",
     "captionTheirs": "Apa yang dicakap pihak lain, sebagai suara",
     "defaultPlaybackAid": "Bunyi di pihak saya dimainkan di sini melainkan satu baris menamakan perantinya sendiri; bunyi yang perantinya dicabut juga dimainkan di sini.",
+    "captionSpeed": "Kelajuan main balik",
+    "speed": "Kelajuan suara terjemahan",
+    "speedTip": "Kelajuan automatik: sentiasa memendekkan jeda yang panjang; apabila terjemahan ketinggalan lebih 2 saat, main balik turut dipercepat sehingga kelajuan maksimum anda, dengan nada yang sama dan tanpa melangkau apa-apa. Kelajuan tetap: seluruh sesi dimainkan pada satu kelajuan, dengan nada yang sama dan jeda dikekalkan.",
+    "speedAuto": "Kelajuan automatik",
+    "speedFixed": "Kelajuan tetap",
+    "speedFixedValue": "Kelajuan",
+    "speedMax": "Kelajuan maksimum",
+    "speedAutoNote": "Sentiasa memendekkan jeda yang panjang; mempercepat semasa terjemahan ketinggalan, sehingga kelajuan ini.",
+    "speedFixedNote": "Seluruh sesi dimainkan pada kelajuan ini; jeda dikekalkan. 1.0× ialah kelajuan biasa.",
+    "speedLimited": "{{service}} hanya menghantar suara terjemahannya sehingga kelajuan tertentu: pada kelajuan tetap, main balik paling laju {{max}}×.",
+    "speedNothingSpoken": "Tiada apa yang dituturkan, jadi tiada kelajuan untuk ditetapkan. Tetapan anda dikekalkan.",
     "captionReplay": "Main semula"
   },
   "auth": {
@@ -1446,7 +1454,7 @@
       "setsBeside": "Menetapkan: mod {{mode}}, pihak lain di sebelah saya · {{output}}",
       "face-to-face-voice": {
         "title": "Perbualan bersemuka",
-        "desc": "Dua orang pada satu komputer, masing-masing bercakap dalam bahasa sendiri; setiap orang memakai satu fon telinga dan hanya mendengar terjemahan ke bahasanya."
+        "desc": "Dua orang pada satu komputer, masing-masing bercakap dalam bahasa sendiri; setiap orang memakai satu fon telinga dan hanya mendengar terjemahan ke bahasanya. Untuk panggilan video, pilih \"Perbualan dalam talian dua hala\" sebaliknya."
       },
       "face-to-face-text": {
         "title": "Perbualan bersemuka, sari kata sahaja",
@@ -1564,8 +1572,8 @@
         "title": "Bagaimana pihak lain mendengar anda",
         "content": "Suara terjemahan anda pergi ke mikrofon maya; pilih ia sebagai mikrofon dalam aplikasi mesyuarat anda.",
         "content_extension": "Dalam Google Meet, Zoom atau Teams, pilih \"Sokuji Virtual Microphone\" sebagai mikrofon anda. Sokuji menambahkannya secara automatik ke laman mesyuarat yang disokong.",
-        "content_electronLinux": "Sokuji telah mencipta mikrofon maya pada sistem ini. Pilih ia sebagai mikrofon dalam aplikasi mesyuarat anda.",
-        "content_electronOther": "Anda memerlukan kabel audio maya (contohnya VB-Cable). Hantar output Sokuji kepadanya, dan pilih ia sebagai mikrofon dalam aplikasi mesyuarat anda."
+        "content_electronLinux": "Sokuji telah mencipta mikrofon maya pada sistem ini: Sokuji_Virtual_Mic. Dalam aplikasi mesyuarat anda, seperti Teams, Zoom atau Google Meet, pilih ia sebagai mikrofon.",
+        "content_electronOther": "Sokuji menuturkan terjemahan anda ke mikrofon mayanya: CABLE Output (VB-Audio Virtual Cable) pada Windows, SokujiVirtualAudio pada macOS. Dalam aplikasi mesyuarat anda, seperti Teams, Zoom atau Google Meet, pilih ia sebagai mikrofon."
       },
       "participant-source": {
         "title": "Suara pihak lain",

@@ -39,7 +39,6 @@
     "queueConfiguration": "Configuration du Tampon Audio",
     "desiredQueueLevel": "Tampon Audio Cible",
     "maxQueueLevel": "Tampon Audio Maximum",
-    "autoTempo": "Vitesse de Parole Adaptative",
     "pushToTalk": "Appuyer pour parler",
     "pushToTranslate": "Appuyer pour traduire",
     "systemInstructions": "Instructions système",
@@ -159,9 +158,7 @@
     "localInferenceTurnDetectionTooltip": "Auto: la détection d'activité vocale locale détecte automatiquement la parole. \nAppuyer pour parler: maintenez la barre d'espace ou le bouton du microphone pour envoyer l'audio manuellement. \nAppuyer pour traduire: comme Appuyer pour parler, mais achemine votre micro brut vers le micro virtuel en veille pour que vous puissiez parler directement sans traduction.",
     "noTtsModel": "Pas de modèle Synthèse vocale (TTS) pour {{language}}",
     "ttsNone": "Aucune (texte uniquement)",
-    "ttsSettings": "Paramètres Synthèse vocale (TTS)",
     "ttsSpeakerId": "ID du locuteur",
-    "ttsSpeed": "Vitesse de parole",
     "vadSettings": "Paramètres VAD",
     "vadSettingsTooltip": "Configuration de la détection d'activité vocale. Ajustez ces paramètres pour optimiser la détection vocale dans votre environnement.",
     "vadRestoreDefaults": "Réinitialiser",
@@ -441,6 +438,17 @@
     "captionMine": "Ce que je dis, en voix",
     "captionTheirs": "Ce que dit l’autre partie, en voix",
     "defaultPlaybackAid": "Les sons de mon côté sont joués ici, sauf si une ligne indique son propre appareil ; un son dont l’appareil est débranché est aussi joué ici.",
+    "captionSpeed": "Vitesse de lecture",
+    "speed": "Vitesse de la parole traduite",
+    "speedTip": "Vitesse auto : raccourcit toujours les longues pauses ; quand la traduction a plus de 2 secondes de retard, accélère aussi jusqu’à votre maximum, à hauteur de voix constante, sans rien omettre. Vitesse fixe : lit toute la session à une seule vitesse, à hauteur de voix constante, en conservant les pauses.",
+    "speedAuto": "Vitesse auto",
+    "speedFixed": "Vitesse fixe",
+    "speedFixedValue": "Vitesse",
+    "speedMax": "Vitesse maximale",
+    "speedAutoNote": "Raccourcit toujours les longues pauses ; accélère tant que la traduction a du retard, jusqu’à cette vitesse.",
+    "speedFixedNote": "Toute la session est lue à cette vitesse ; les pauses sont conservées. 1,0× est la vitesse normale.",
+    "speedLimited": "{{service}} n’envoie sa parole traduite qu’à une vitesse limitée : en vitesse fixe, la lecture ne dépasse pas {{max}}×.",
+    "speedNothingSpoken": "Rien n’est dit à voix haute, donc aucune vitesse à régler. Votre réglage est conservé.",
     "captionReplay": "Réécoute"
   },
   "auth": {
@@ -1446,7 +1454,7 @@
       "setsBeside": "Définit : mode {{mode}}, l'autre à côté de moi · {{output}}",
       "face-to-face-voice": {
         "title": "Conversation en face à face",
-        "desc": "Deux personnes devant un même ordinateur, chacune parlant sa langue ; chacune porte un écouteur et n'entend que la traduction dans sa langue."
+        "desc": "Deux personnes devant un même ordinateur, chacune parlant sa langue ; chacune porte un écouteur et n'entend que la traduction dans sa langue. Pour un appel vidéo, choisissez plutôt « Conversation en ligne bidirectionnelle »."
       },
       "face-to-face-text": {
         "title": "Conversation en face à face, sous-titres uniquement",
@@ -1564,8 +1572,8 @@
         "title": "Comment l'autre vous entend",
         "content": "Votre voix traduite est envoyée vers un microphone virtuel ; sélectionnez-le comme micro dans votre application de réunion.",
         "content_extension": "Dans Google Meet, Zoom ou Teams, choisissez « Sokuji Virtual Microphone » comme microphone. Sokuji l'ajoute automatiquement aux sites de réunion pris en charge.",
-        "content_electronLinux": "Sokuji a créé un microphone virtuel sur ce système. Choisissez-le comme microphone dans votre application de réunion.",
-        "content_electronOther": "Vous avez besoin d'un câble audio virtuel (par exemple VB-Cable). Envoyez-y la sortie de Sokuji, puis choisissez-le comme microphone dans votre application de réunion."
+        "content_electronLinux": "Sokuji a créé un microphone virtuel sur ce système : Sokuji_Virtual_Mic. Dans votre application de réunion, comme Teams, Zoom ou Google Meet, choisissez-le comme microphone.",
+        "content_electronOther": "Sokuji dit votre traduction dans son microphone virtuel : CABLE Output (VB-Audio Virtual Cable) sous Windows, SokujiVirtualAudio sous macOS. Dans votre application de réunion, comme Teams, Zoom ou Google Meet, choisissez-le comme microphone."
       },
       "participant-source": {
         "title": "La voix de l'autre",

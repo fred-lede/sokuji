@@ -1,3 +1,4 @@
+import { SPEED_DEFAULTS, engineSpeedFor } from '../../lib/audio/speed/setting';
 import type { SessionContext } from '../../lib/contract/adapter';
 import type { LegName } from '../../lib/conversation/types';
 import { voiceCapability, type VoiceCapability } from '../../lib/local-inference/native/nativeCatalog';
@@ -42,7 +43,8 @@ export interface NativeStageConfig {
  * (#578 ruling 18).
  */
 export interface LocalNativeConfig {
-  asr: NativeStageConfig;
+  /** `streaming`: the card runs on the streaming backend, whose result durations count from the stream's start. */
+  asr: NativeStageConfig & { streaming?: true };
   /** The app's turn detection (`settings.turnDetection.*`), as the detector reads it. */
   vad: VadWebConfig;
   /** The longest speech one segment runs: {@link NATIVE_LIMIT}. */
@@ -136,7 +138,7 @@ export function buildLocalNative(
     translation = { ...stage(resolved.translation, s.translationDevice), instructions, wrapTranscript };
   }
 
-  const asr = stage(resolved.asr, s.asrDevice);
+  const asr = { ...stage(resolved.asr, s.asrDevice), ...(facts.catalog()[resolved.asr.modelId]?.streaming ? { streaming: true as const } : {}) };
   const config: LocalNativeConfig = {
     asr,
     vad: vadConfigOf(shared.turnDetection ?? TURN_DETECTION_DEFAULTS, true),
@@ -150,7 +152,7 @@ export function buildLocalNative(
     const catalog = facts.catalog();
     config.tts = {
       ...stage(resolved.tts, s.ttsDevice),
-      speed: s.ttsSpeed,
+      speed: engineSpeedFor(shared.speed ?? SPEED_DEFAULTS, { min: 0.5, max: 2 }),
       voice: s.ttsVoice,
       capability: catalog[resolved.tts.modelId] ? voiceCapability(catalog[resolved.tts.modelId]) : null,
     };

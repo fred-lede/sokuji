@@ -20,8 +20,11 @@ import { accountOf, capabilitiesOf, providersIn, transcriptionProvider, unitFor 
 import type { PlanConfigs, PlannedUnit } from '../plan/types';
 import { isMissing, readCredentials } from '../provider/credentials';
 import type { AnyProvider } from '../provider/types';
+import { SPEED_OFF, type PlaybackSpeed } from '../audio/speed/setting';
 import type { Budget, ModelOption, PlanAccount, Prepared, Resources, RunNotice, SharedSettings } from '../run/types';
 import { AgentTextFeed } from './agentText';
+import { SpeedFacts, type PlaybackSpeedSummary } from './speedFacts';
+import type { ClipFacts } from '../audio/speed/stage';
 import { namingProvider, type RunNoticeCode } from './codes';
 import type { ConversationInfo } from './conversationSet';
 import type { AnalyticsPort, RunnerDeps } from './ports';
@@ -143,6 +146,13 @@ export class Run {
   private readonly legOpens: Promise<unknown>[] = [];
   /** The text of the speech this run queues on the user's outlets, to the session that hears the microphone (spec 2026-11-05 §4.1, §4.2). */
   private readonly agentTextFeed: AgentTextFeed;
+  /** What playback is told of each clip for auto speed: its sentence's hint (design §6.4). */
+  private readonly speedFacts: SpeedFacts;
+  /** The last clip's speed report, or its facts, failed: a streak says so once. */
+  private recordFailing = false;
+  private factsFailing = false;
+  /** The playback speed setting as the run read it at its start, for the whole run: a port that throws, or none, reads as `SPEED_OFF`. */
+  private readonly speed: PlaybackSpeed;
   /** Each leg reconnecting, from its drop until it is live again, fails, or the run ends. */
   private readonly drops = new Map<LegName, Drop>();
   /** When each leg's connection last came back: a later drop's `since_last_reconnect_ms`. */
@@ -198,6 +208,25 @@ export class Run {
       micOpen: () => !muted() && (shape.turnMode === 'auto' || this.turn?.isOpen === true),
       session: (leg) => this.sessions.get(leg),
       report: (error) => reportError('SessionRunner', `A session did not take agent text: ${describeCause(error)}`, { cause: error, dedupeKey: 'agentText' }),
+    });
+    // The speed setting, read once here and used for the whole run; absent, off. A port that throws reads as off, reported once.
+    this.speed = (() => {
+      try {
+        return deps.speed?.read() ?? SPEED_OFF;
+      } catch (error) {
+        reportError('SessionRunner', `The speed port threw: ${describeCause(error)}`, { cause: error, dedupeKey: 'port:speed' });
+        return SPEED_OFF;
+      }
+    })();
+    // The speech unit's own ceiling for fixed speed, read once with the speed (the shape is frozen at start).
+    const { speedLimit } = capabilitiesOf(shape, 'speech');
+    this.speedFacts = new SpeedFacts({
+      conversation: (leg) => this.conversations.get(leg),
+      speed: () => this.speed,
+      ...(speedLimit !== undefined ? { speedLimit } : {}),
+      backlogS: (voice) => deps.playback.backlogS?.(voice) ?? 0,
+      clock: deps.clock,
+      frame: (leg, frame) => deps.frames?.frame(leg, frame),
     });
   }
 
@@ -281,6 +310,7 @@ export class Run {
     const { reversed: _byDirection, ...common } = shape.shared;
     const sharedOf = (unit: PlannedUnit): Omit<SharedSettings, 'reversed'> => ({
       ...common,
+      speed: this.speed,
       models: models.get(unit.provider.id)!,
       speaks,
       ...(shape.legs.length === 2 ? { bothLegs: true } : {}),
@@ -333,6 +363,29 @@ export class Run {
     // `close()`, so a stop still closes an open segment while the sessions are open.
     const offVoiceIdle = deps.playback.onVoiceIdle?.((voice) => this.agentTextFeed.voiceIdle(voice));
     if (offVoiceIdle) this.stack.defer('agent text', offVoiceIdle);
+    // Each clip playback enqueues is reported to the run's speed record (frames and the end-of-run summaries).
+    const offClipReport = deps.playback.onClipReport?.((r) => {
+      try {
+        this.speedFacts.report(r);
+        this.recordFailing = false;
+      } catch (error) {
+        // A hot path: the ok → failing transition is reported, not every clip of the streak.
+        if (!this.recordFailing) {
+          this.recordFailing = true;
+          reportWarning('SessionRunner', `A speed report could not be recorded: ${describeCause(error)}`, { cause: error, dedupeKey: 'speed:record' });
+        }
+      }
+    });
+    if (offClipReport) this.stack.defer('speed reports', offClipReport);
+    // Stretching may be switched off after every clip has drained: no report follows, so playback says so itself.
+    const offStretchOff = deps.playback.onStretchOff?.((voice) => {
+      try {
+        this.speedFacts.stretchOff(voice);
+      } catch (error) {
+        reportWarning('SessionRunner', `A speed stretch-off could not be recorded: ${describeCause(error)}`, { cause: error, dedupeKey: 'speed:record' });
+      }
+    });
+    if (offStretchOff) this.stack.defer('speed stretch-off', offStretchOff);
     const punctuate = this.punctuatorForRun();
     for (const leg of shape.legs) {
       this.conversations.set(leg, new Conversation({
@@ -441,6 +494,8 @@ export class Run {
       clock: deps.clock,
       signal: this.signal,
       punctuate,
+      // The run's speed facts: a voice whose streams fix their speed asks them (design §6.5).
+      pacing: this.speedFacts,
       // One source for both legs: in Both either side may refer to the screen (spec 2026-10-22 §3.1).
       ...(shape.frames ? { frames: shape.frames } : {}),
     });
@@ -490,6 +545,7 @@ export class Run {
     await this.awaitOpening();
     await this.stack.unwind();
     for (const conversation of this.conversations.values()) conversation.finalizeAll();
+    this.frameSpeed();
     this.frameStopped(result, endedAt);
     // Fill-in lands through `Conversation`'s own jobs, not `onEvent`; nothing
     // legitimate depends on the run still accepting events past this point.
@@ -579,6 +635,25 @@ export class Run {
     const progress: Partial<Record<LegName, ReconnectProgress>> = {};
     for (const [leg, drop] of this.drops) if (drop.attempt !== undefined) progress[leg] = { attempt: drop.attempt, since: drop.since };
     return progress;
+  }
+
+  /** The `playback_speed` events the run owes at its end: one per voice that played. Pure; the runner sends them. */
+  speedSummaries(): PlaybackSpeedSummary[] {
+    try {
+      return this.speedFacts.summaries(this.speed);
+    } catch (error) {
+      reportWarning('SessionRunner', `The speed summaries could not be made: ${describeCause(error)}`, { cause: error, dedupeKey: 'speed:summaries' });
+      return [];
+    }
+  }
+
+  /** The ref still open and each voice's summary, into the session log, once the unwind is done. */
+  private frameSpeed(): void {
+    try {
+      this.speedFacts.emitSummaryFrames();
+    } catch (error) {
+      reportWarning('SessionRunner', `The speed summary could not be logged: ${describeCause(error)}`, { cause: error, dedupeKey: 'speed:frames' });
+    }
   }
 
   /** For `translation_session_end`: the reconnects that came back, the time down across them, and whether the run ended because one gave up. */
@@ -731,6 +806,24 @@ export class Run {
     return stage === undefined ? this.providerId : unitFor(this.shape.plan, stage).provider.id;
   }
 
+  /** A clip's speed facts. The speed-up may be lost, the speech may not: a failure plays the clip with none. */
+  private clipFacts(leg: LegName, ref: number | undefined, pcm: Int16Array, voice: LegName, speed?: number): ClipFacts {
+    try {
+      const facts = this.speedFacts.facts(leg, ref, pcm, voice, speed);
+      this.factsFailing = false;
+      return facts;
+    } catch (error) {
+      // A hot path: the ok → failing transition is reported, not every clip of the streak.
+      if (!this.factsFailing) {
+        this.factsFailing = true;
+        reportWarning('SessionRunner', `The speed facts of a clip could not be made; it plays without them: ${describeCause(error)}`, { cause: error, dedupeKey: 'speed:facts' });
+      }
+      // Fixed speed: the clip plays at its own speed, with no rate. Auto: without its engine factor the clip may already
+      // be sped up by the provider: taking it at the cap adds no stretch on top of it, so the shared limit holds. Trimming still applies.
+      return this.speed.mode === 'fixed' ? {} : { engine: this.speed.max };
+    }
+  }
+
   private eventsFor(leg: LegName): AdapterEvents {
     return eventsFrom((event) => this.onEvent(leg, event));
   }
@@ -754,10 +847,14 @@ export class Run {
       case 'segmentText':
         this.agentTextFeed.rowText(leg, event.payload.ref, event.payload.text);
         return;
-      case 'audio':
+      case 'audio': {
+        const { ref, pcm, voice, speed } = event.payload;
+        // Its speed facts come from its own row, on this leg, whichever voice reads it.
+        const facts = this.clipFacts(leg, ref, pcm, voice ?? leg, speed);
         // The outlets the clip plays on decide whether, and where, its text goes (spec 2026-11-05 §4.1).
-        this.agentTextFeed.audio(leg, event.payload, playback.audio(leg, event.payload.ref, event.payload.pcm, event.payload.voice));
+        this.agentTextFeed.audio(leg, event.payload, playback.audio(leg, ref, pcm, voice, facts));
         return;
+      }
       case 'speechRanges':
         this.agentTextFeed.ranges(leg, event.payload);
         return;

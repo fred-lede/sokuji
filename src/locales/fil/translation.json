@@ -39,7 +39,6 @@
     "queueConfiguration": "Configuration ng Audio Buffer",
     "desiredQueueLevel": "Target na Audio Buffer",
     "maxQueueLevel": "Pinakamataas na Audio Buffer",
-    "autoTempo": "Nakikibagay na Bilis ng Pagsasalita",
     "pushToTalk": "Push-to-Talk",
     "pushToTranslate": "Push-to-Translate",
     "systemInstructions": "Mga tagubilin ng sistema",
@@ -159,9 +158,7 @@
     "localInferenceTurnDetectionTooltip": "Auto: awtomatikong nakakatukoy ang local Voice Activity Detection ng pagsasalita. \nPush-to-Talk: pindutin nang matagal ang Space o ang microphone button para magpadala ng audio nang manual. \nPush-to-Translate: tulad ng Push-to-Talk, ngunit ipinapadala ang iyong raw mic sa virtual mic kapag idle para makapagsalita ka nang direkta nang walang pagsasalin.",
     "noTtsModel": "Walang Sintesis ng pagsasalita (TTS) model para sa {{language}}",
     "ttsNone": "Wala (teksto lang)",
-    "ttsSettings": "Mga Setting ng Sintesis ng pagsasalita (TTS)",
     "ttsSpeakerId": "Speaker ID",
-    "ttsSpeed": "Bilis ng Pagsasalita",
     "vadSettings": "Mga Setting ng VAD",
     "vadSettingsTooltip": "Voice Activity Detection configuration. Ayusin ang mga setting na ito para ma-optimize ang speech detection para sa iyong kapaligiran.",
     "vadRestoreDefaults": "I-reset",
@@ -441,6 +438,17 @@
     "captionMine": "Ang sinasabi ko, bilang boses",
     "captionTheirs": "Ang sinasabi ng kabilang panig, bilang boses",
     "defaultPlaybackAid": "Dito tumutunog ang mga tunog sa panig ko maliban kung may sariling device ang isang row; dito rin tumutunog ang tunog na natanggal ang sariling device.",
+    "captionSpeed": "Bilis ng pag-play",
+    "speed": "Bilis ng isinalin na pananalita",
+    "speedTip": "Auto na bilis: palaging pinaiikli ang mahahabang paghinto; kapag mahigit 2 segundo nang nahuhuli ang salin, pinabibilis din ang pag-play hanggang sa iyong maximum, na pareho ang tono at walang nilalaktawan. Nakatakdang bilis: ipe-play ang buong session sa iisang bilis, na pareho ang tono at nananatili ang mga paghinto.",
+    "speedAuto": "Auto na bilis",
+    "speedFixed": "Nakatakdang bilis",
+    "speedFixedValue": "Bilis",
+    "speedMax": "Pinakamataas na bilis",
+    "speedAutoNote": "Palaging pinaiikli ang mahahabang paghinto; pinabibilis habang nahuhuli ang salin, hanggang sa bilis na ito.",
+    "speedFixedNote": "Ang buong session ay ipe-play sa bilis na ito; nananatili ang mga paghinto. Ang 1.0× ang normal na bilis.",
+    "speedLimited": "Hanggang sa isang bilis lang nagpapadala ng isinaling pananalita ang {{service}}: sa nakatakdang bilis, hanggang {{max}}× lang ang pag-play.",
+    "speedNothingSpoken": "Walang binabasa nang malakas, kaya walang bilis na itatakda. Nananatili ang iyong setting.",
     "captionReplay": "Replay"
   },
   "auth": {
@@ -1446,7 +1454,7 @@
       "setsBeside": "Itinatakda: {{mode}} mode, katabi ko ang kausap · {{output}}",
       "face-to-face-voice": {
         "title": "Magkaharap na usapan",
-        "desc": "Dalawang tao sa iisang computer, bawat isa ay nagsasalita sa sarili niyang wika; bawat isa ay may suot na isang earbud at ang salin lang sa sarili niyang wika ang naririnig."
+        "desc": "Dalawang tao sa iisang computer, bawat isa ay nagsasalita sa sarili niyang wika; bawat isa ay may suot na isang earbud at ang salin lang sa sarili niyang wika ang naririnig. Para sa video call, piliin na lang ang \"Two-way na online na usapan\"."
       },
       "face-to-face-text": {
         "title": "Magkaharap na usapan, subtitle lamang",
@@ -1564,8 +1572,8 @@
         "title": "Paano kayo naririnig ng kabilang panig",
         "content": "Napupunta ang inyong isinaling boses sa isang virtual na mikropono; piliin ito bilang mic sa inyong meeting app.",
         "content_extension": "Sa Google Meet, Zoom, o Teams, piliin ang \"Sokuji Virtual Microphone\" bilang inyong mikropono. Awtomatikong idinaragdag ito ng Sokuji sa mga suportadong meeting site.",
-        "content_electronLinux": "Gumawa ang Sokuji ng virtual na mikropono sa system na ito. Piliin ito bilang mikropono sa inyong meeting app.",
-        "content_electronOther": "Kailangan ninyo ng virtual audio cable (halimbawa, VB-Cable). Ipadala ang output ng Sokuji dito, at piliin ito bilang mikropono sa inyong meeting app."
+        "content_electronLinux": "Gumawa ang Sokuji ng virtual na mikropono sa system na ito: Sokuji_Virtual_Mic. Sa inyong meeting app, gaya ng Teams, Zoom o Google Meet, piliin ito bilang mikropono.",
+        "content_electronOther": "Ipinapasa ng Sokuji ang salin ninyo sa virtual na mikropono nito: CABLE Output (VB-Audio Virtual Cable) sa Windows, SokujiVirtualAudio sa macOS. Sa inyong meeting app, gaya ng Teams, Zoom o Google Meet, piliin ito bilang mikropono."
       },
       "participant-source": {
         "title": "Ang boses ng kabilang panig",
