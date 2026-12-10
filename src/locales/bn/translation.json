@@ -642,6 +642,10 @@
       "name": "OpenAI-সামঞ্জস্যপূর্ণ সেবা",
       "description": "OpenRouter, DeepSeek, Ollama ও অন্যান্য, আপনার দেওয়া ঠিকানায়"
     },
+    "openai_compatible_rt": {
+      "name": "OpenAI-সামঞ্জস্যপূর্ণ সেবা (রিয়েলটাইম)",
+      "description": "OpenRouter, DeepSeek, Ollama ও অন্যান্য, আপনার দেওয়া ঠিকানায়"
+    },
     "oneStop": "এক জায়গায় সব · কী লাগে না"
   },
   "logsPanel": {

@@ -642,6 +642,10 @@
       "name": "OpenAI-kompatibel tjänst",
       "description": "OpenRouter, DeepSeek, Ollama med flera, på adressen du anger"
     },
+    "openai_compatible_rt": {
+      "name": "OpenAI-kompatibel tjänst (Realtid)",
+      "description": "OpenRouter, DeepSeek, Ollama med flera, på adressen du anger"
+    },
     "oneStop": "Allt på ett ställe · ingen nyckel"
   },
   "logsPanel": {

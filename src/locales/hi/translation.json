@@ -642,6 +642,10 @@
       "name": "OpenAI-संगत सेवा",
       "description": "OpenRouter, DeepSeek, Ollama और अन्य, आपके दर्ज किए पते पर"
     },
+    "openai_compatible_rt": {
+      "name": "OpenAI-संगत सेवा (रीयलटाइम)",
+      "description": "OpenRouter, DeepSeek, Ollama और अन्य, आपके दर्ज किए पते पर"
+    },
     "oneStop": "सब कुछ एक जगह · कुंजी नहीं चाहिए"
   },
   "logsPanel": {

@@ -642,6 +642,10 @@
       "name": "سرویس سازگار با OpenAI",
       "description": "OpenRouter، DeepSeek، Ollama و دیگران، در نشانی‌ای که وارد می‌کنید"
     },
+    "openai_compatible_rt": {
+      "name": "سرویس سازگار با OpenAI (بلادرنگ)",
+      "description": "OpenRouter، DeepSeek، Ollama و دیگران، در نشانی‌ای که وارد می‌کنید"
+    },
     "oneStop": "همه‌چیز در یک‌جا · بدون کلید"
   },
   "logsPanel": {

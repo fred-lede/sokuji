@@ -642,6 +642,10 @@
       "name": "OpenAI 호환 서비스",
       "description": "OpenRouter, DeepSeek, Ollama 등, 입력한 주소로 연결"
     },
+    "openai_compatible_rt": {
+      "name": "OpenAI 호환 서비스 (리얼타임)",
+      "description": "OpenRouter, DeepSeek, Ollama 등, 입력한 주소로 연결"
+    },
     "oneStop": "원스톱 · 키 불필요"
   },
   "logsPanel": {

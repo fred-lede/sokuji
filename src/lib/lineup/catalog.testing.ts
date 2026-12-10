@@ -28,6 +28,7 @@ export const RELEASED_CAPS: readonly ProviderCaps[] = [
   textOpen('openai', 'key'),
   endToEnd('openai_translate', 'key'),
   endToEnd('openai_live', 'key'),
+  textOpen('openai_compatible_rt', 'key'),
   { id: 'soniox', stages: ALL, host: 'soniox', translatesOwn: true, account: 'key', voiceAlone: true, takesVoice: true },
   textOpen('qwen_livetranslate', 'key'),
   endToEnd('palabraai', 'key'),

@@ -642,6 +642,10 @@
       "name": "Perkhidmatan serasi OpenAI",
       "description": "OpenRouter, DeepSeek, Ollama dan lain-lain, di alamat yang anda masukkan"
     },
+    "openai_compatible_rt": {
+      "name": "Perkhidmatan serasi OpenAI (Masa nyata)",
+      "description": "OpenRouter, DeepSeek, Ollama dan lain-lain, di alamat yang anda masukkan"
+    },
     "oneStop": "Semua dalam satu · tanpa kunci"
   },
   "logsPanel": {

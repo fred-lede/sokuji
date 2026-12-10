@@ -642,6 +642,10 @@
       "name": "שירות תואם OpenAI",
       "description": "OpenRouter, DeepSeek, Ollama ואחרים, בכתובת שתזינו"
     },
+    "openai_compatible_rt": {
+      "name": "שירות תואם OpenAI (זמן אמת)",
+      "description": "OpenRouter, DeepSeek, Ollama ואחרים, בכתובת שתזינו"
+    },
     "oneStop": "הכול במקום אחד · בלי מפתח"
   },
   "logsPanel": {

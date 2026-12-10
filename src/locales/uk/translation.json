@@ -642,6 +642,10 @@
       "name": "Сервіс, сумісний з OpenAI",
       "description": "OpenRouter, DeepSeek, Ollama та інші, за адресою, яку ви вкажете"
     },
+    "openai_compatible_rt": {
+      "name": "Сервіс, сумісний з OpenAI (Реальний час)",
+      "description": "OpenRouter, DeepSeek, Ollama та інші, за адресою, яку ви вкажете"
+    },
     "oneStop": "Усе в одному · без ключа"
   },
   "logsPanel": {

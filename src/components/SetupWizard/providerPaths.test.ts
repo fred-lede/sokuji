@@ -20,7 +20,7 @@ describe('providerPaths', () => {
   });
 
   it("lists the registered own-key providers in registry order, in the old enum's spelling", () => {
-    expect(ownKeyOptions('understand-others').map((o) => o.id)).toEqual(['gemini', 'volcengine_ast2', 'openai', 'openai_translate', 'soniox', 'palabraai', 'fake']);
+    expect(ownKeyOptions('understand-others').map((o) => o.id)).toEqual(['gemini', 'volcengine_ast2', 'openai', 'openai_translate', 'openai_compatible_rt', 'soniox', 'palabraai', 'fake']);
   });
 
   it('offers no provider that serves one stage alone: one that only speaks, only transcribes or only translates runs no session by itself', () => {

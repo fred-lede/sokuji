@@ -642,6 +642,10 @@
       "name": "OpenAI 相容服務",
       "description": "OpenRouter、DeepSeek、Ollama 等，使用你填寫的位址"
     },
+    "openai_compatible_rt": {
+      "name": "OpenAI 相容服務（即時）",
+      "description": "OpenRouter、DeepSeek、Ollama 等，使用你填寫的位址"
+    },
     "oneStop": "一站式 · 不用金鑰"
   },
   "logsPanel": {

@@ -642,6 +642,10 @@
       "name": "Dịch vụ tương thích OpenAI",
       "description": "OpenRouter, DeepSeek, Ollama và các dịch vụ khác, tại địa chỉ bạn nhập"
     },
+    "openai_compatible_rt": {
+      "name": "Dịch vụ tương thích OpenAI (Thời gian thực)",
+      "description": "OpenRouter, DeepSeek, Ollama và các dịch vụ khác, tại địa chỉ bạn nhập"
+    },
     "oneStop": "Trọn gói · không cần khóa"
   },
   "logsPanel": {

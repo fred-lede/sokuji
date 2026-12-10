@@ -642,6 +642,10 @@
       "name": "OpenAI-இணக்கமான சேவை",
       "description": "OpenRouter, DeepSeek, Ollama மற்றும் பிற, நீங்கள் உள்ளிடும் முகவரியில்"
     },
+    "openai_compatible_rt": {
+      "name": "OpenAI-இணக்கமான சேவை (ரியல்டைம்)",
+      "description": "OpenRouter, DeepSeek, Ollama மற்றும் பிற, நீங்கள் உள்ளிடும் முகவரியில்"
+    },
     "oneStop": "எல்லாம் ஒரே இடத்தில் · விசை தேவையில்லை"
   },
   "logsPanel": {

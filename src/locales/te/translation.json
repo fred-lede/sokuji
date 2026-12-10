@@ -642,6 +642,10 @@
       "name": "OpenAI-అనుకూల సేవ",
       "description": "OpenRouter, DeepSeek, Ollama మరియు ఇతరాలు, మీరు నమోదు చేసే చిరునామాలో"
     },
+    "openai_compatible_rt": {
+      "name": "OpenAI-అనుకూల సేవ (రియల్‌టైమ్)",
+      "description": "OpenRouter, DeepSeek, Ollama మరియు ఇతరాలు, మీరు నమోదు చేసే చిరునామాలో"
+    },
     "oneStop": "అన్నీ ఒకేచోట · కీ అవసరం లేదు"
   },
   "logsPanel": {

@@ -642,6 +642,10 @@
       "name": "خدمة متوافقة مع OpenAI",
       "description": "OpenRouter وDeepSeek وOllama وغيرها، على العنوان الذي تدخله"
     },
+    "openai_compatible_rt": {
+      "name": "خدمة متوافقة مع OpenAI (الفوري)",
+      "description": "OpenRouter وDeepSeek وOllama وغيرها، على العنوان الذي تدخله"
+    },
     "oneStop": "خدمة شاملة · بلا مفتاح"
   },
   "logsPanel": {

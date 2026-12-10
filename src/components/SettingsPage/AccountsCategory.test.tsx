@@ -159,7 +159,7 @@ describe('accounts and keys', () => {
   it('one OpenAI row with one key for the three OpenAI providers, and one Kizuna AI sign-in for both hosted ones', () => {
     render(<AccountsCategory locked={false} />);
     // OpenAI's own row; the compatible service, with an address of its own, is another.
-    expect(screen.getAllByRole('group', { name: /OpenAI/ }).map((g) => g.getAttribute('aria-label'))).toEqual(['OpenAI', 'OpenAI-Compatible Service']);
+    expect(screen.getAllByRole('group', { name: /OpenAI/ }).map((g) => g.getAttribute('aria-label'))).toEqual(['OpenAI', 'OpenAI-Compatible Service (Realtime)', 'OpenAI-Compatible Service']);
     expect(screen.getAllByRole('group', { name: /Kizuna AI/ })).toHaveLength(1);
     expect(screen.queryByRole('group', { name: /OpenAI Live/ })).toBeNull();
     expect(document.getElementById('provider-section')).not.toBeNull();

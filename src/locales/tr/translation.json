@@ -642,6 +642,10 @@
       "name": "OpenAI uyumlu hizmet",
       "description": "OpenRouter, DeepSeek, Ollama ve diğerleri, girdiğiniz adreste"
     },
+    "openai_compatible_rt": {
+      "name": "OpenAI uyumlu hizmet (Gerçek zamanlı)",
+      "description": "OpenRouter, DeepSeek, Ollama ve diğerleri, girdiğiniz adreste"
+    },
     "oneStop": "Tek durak · anahtarsız"
   },
   "logsPanel": {

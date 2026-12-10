@@ -642,6 +642,10 @@
       "name": "OpenAI 互換サービス",
       "description": "OpenRouter、DeepSeek、Ollama など。入力したアドレスで接続"
     },
+    "openai_compatible_rt": {
+      "name": "OpenAI 互換サービス (リアルタイム)",
+      "description": "OpenRouter、DeepSeek、Ollama など。入力したアドレスで接続"
+    },
     "oneStop": "ワンストップ · キー不要"
   },
   "logsPanel": {

@@ -97,7 +97,7 @@ describe('the registered catalog', () => {
 describe('the stages that go together', () => {
   const endToEnd = ['gemini', 'openai_translate', 'openai_live', 'palabraai'];
   // Whole-unit services whose text-only session makes no audio (owner, 2026-11-23): their voice may be another's.
-  const textOpen = ['kizunaai_qwen', 'volcengine_ast2', 'openai', 'qwen_livetranslate'];
+  const textOpen = ['kizunaai_qwen', 'volcengine_ast2', 'openai', 'openai_compatible_rt', 'qwen_livetranslate'];
 
   it('an end-to-end provider holds all three jointly; a whole-unit service whose text-only session makes no audio holds its transcription and translation; nothing else is joint', () => {
     expect(allCaps().filter((c) => c.joint).map((c) => c.id).sort()).toEqual([...endToEnd, ...textOpen].sort());

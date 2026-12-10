@@ -642,6 +642,10 @@
       "name": "บริการที่เข้ากันได้กับ OpenAI",
       "description": "OpenRouter, DeepSeek, Ollama และอื่น ๆ ตามที่อยู่ที่คุณป้อน"
     },
+    "openai_compatible_rt": {
+      "name": "บริการที่เข้ากันได้กับ OpenAI (เรียลไทม์)",
+      "description": "OpenRouter, DeepSeek, Ollama และอื่น ๆ ตามที่อยู่ที่คุณป้อน"
+    },
     "oneStop": "ครบในที่เดียว · ไม่ต้องใช้คีย์"
   },
   "logsPanel": {

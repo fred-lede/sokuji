@@ -37,7 +37,7 @@ describe('capsOf', () => {
     // `fake`: the E2E build's stand-in, a plain transcribe/translate/speak provider that is not a vendor's end-to-end service.
     // The others: a text-only session asks the vendor for text alone and makes no audio (owner, 2026-11-23), so another
     // provider's voice may read their translation. Hosted Qwen is Qwen's session under Kizuna AI's lease.
-    const NOT_END_TO_END = new Set(['fake', 'openai', 'volcengine_ast2', 'qwen_livetranslate', 'kizunaai_qwen']);
+    const NOT_END_TO_END = new Set(['fake', 'openai', 'openai_compatible_rt', 'volcengine_ast2', 'qwen_livetranslate', 'kizunaai_qwen']);
     const forgotten = [...RELEASED, ...DEV_ONLY].filter((p) => p.units.length === 1 && p.units[0].id === 'whole' && !NOT_END_TO_END.has(p.id) && p.endToEnd !== true).map((p) => p.id);
     expect(forgotten).toEqual([]);
   });

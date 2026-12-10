@@ -642,6 +642,10 @@
       "name": "Serbisyong compatible sa OpenAI",
       "description": "OpenRouter, DeepSeek, Ollama at iba pa, sa address na ilalagay mo"
     },
+    "openai_compatible_rt": {
+      "name": "Serbisyong compatible sa OpenAI (Real-time)",
+      "description": "OpenRouter, DeepSeek, Ollama at iba pa, sa address na ilalagay mo"
+    },
     "oneStop": "Isang lugar para sa lahat · walang key"
   },
   "logsPanel": {
