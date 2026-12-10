@@ -210,7 +210,7 @@ describe('localInferenceProvider', () => {
       for (const speech of ['edge', 'local_inference']) {
         const plan = compose({ transcription: 'local_inference', translation: 'fake_translator', speech }, input) as RunPlan;
         expect(shape(plan), speech).toEqual([['local_inference', 'transcription', ['transcription']], ['fake_translator', 'translator', ['translation']], [speech, 'speech', ['speech']]]);
-        if (speech === 'local_inference') expect(plan.byStage.speech.unit).toBe(localSpeechUnit);
+        if (speech === 'local_inference') expect(plan.byStage.speech!.unit).toBe(localSpeechUnit);
         expect(separateStages(plan)).not.toBeNull();
       }
       // This device translating as well is the whole unit again, whoever speaks; Bing translating is a unit of its own.
@@ -300,8 +300,8 @@ describe('localInferenceProvider', () => {
         for (const speech of ['edge', 'local_inference']) {
           const plan = compose({ transcription: 'soniox', translation, speech }, given) as RunPlan;
           expect(shape(plan)).toEqual([['soniox', 'transcription', ['transcription']], [translator, 'translation', ['translation']], [speech, 'speech', ['speech']]]);
-          if (translation === 'local_inference') expect(plan.byStage.translation.unit).toBe(localTranslationUnit);
-          if (speech === 'local_inference') expect(plan.byStage.speech.unit).toBe(localSpeechUnit);
+          if (translation === 'local_inference') expect(plan.byStage.translation!.unit).toBe(localTranslationUnit);
+          if (speech === 'local_inference') expect(plan.byStage.speech!.unit).toBe(localSpeechUnit);
         }
       }
     });
@@ -312,7 +312,7 @@ describe('localInferenceProvider', () => {
       for (const speech of ['edge', 'local_inference']) {
         const plan = compose({ transcription: 'soniox', translation: 'soniox', speech }, { providers: [soniox, localInferenceProvider, edgeProvider as AnyProvider], settings: () => undefined }) as RunPlan;
         expect(plan.units.map((u) => [u.provider.id, u.unit.id, u.stages])).toEqual([['soniox', 'stt', ['transcription', 'translation']], [speech, 'speech', ['speech']]]);
-        if (speech === 'local_inference') expect(plan.byStage.speech.unit).toBe(localSpeechUnit);
+        if (speech === 'local_inference') expect(plan.byStage.speech!.unit).toBe(localSpeechUnit);
       }
     });
   });
@@ -342,8 +342,8 @@ describe('localInferenceProvider', () => {
     expect(result).toEqual({ ok: true });
   });
 
-  it('follows the managed twins in the registry (Stage 2 Kizuna Soniox, ruling 6; Kizuna Qwen is flagged, so a release hides it)', () => {
-    expect(PROVIDERS.slice(0, 3).map((p) => p.id)).toEqual(['kizunaai_soniox', 'kizunaai_qwen', 'local_inference']);
+  it('follows the managed twins in the registry (Stage 2 Kizuna Soniox, ruling 6; Kizuna Qwen is flagged, so a release hides it), and the native engine (owner, 2026-12-09)', () => {
+    expect(PROVIDERS.slice(0, 4).map((p) => p.id)).toEqual(['kizunaai_soniox', 'kizunaai_qwen', 'local_native', 'local_inference']);
   });
 
   it('shows its EngineSummary under the picker', () => {

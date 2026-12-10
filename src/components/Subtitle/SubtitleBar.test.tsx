@@ -18,20 +18,46 @@ vi.mock('../../stores/settingsStore', () => ({
 }));
 
 // subtitleStore: provide the settings object + the action hooks SubtitleBar uses.
+const modes = vi.hoisted(() => ({ speaker: 'both', participant: 'both', view: 'expanded' }));
 vi.mock('../../stores/subtitleStore', () => ({
   useSubtitleSettings: () => ({
-    fontSize: 24, compactMode: false, positionLocked: false, alwaysOnTop: false,
+    fontSize: 24, compactMode: modes.view === 'compact', view: modes.view, positionLocked: false, alwaysOnTop: false,
   }),
   useSetSubtitleFontSize: () => vi.fn(),
   useSetSubtitleCompactMode: () => vi.fn(),
   useToggleSubtitleAlwaysOnTop: () => vi.fn(),
   useToggleSubtitlePositionLocked: () => vi.fn(),
-  useSubtitleSpeakerDisplayMode: () => 'both',
-  useSubtitleParticipantDisplayMode: () => 'both',
+  useSubtitleSpeakerDisplayMode: () => modes.speaker,
+  useSubtitleParticipantDisplayMode: () => modes.participant,
   useSetSubtitleSpeakerDisplayMode: () => vi.fn(),
   useSetSubtitleParticipantDisplayMode: () => vi.fn(),
   FONT_SIZE_MIN: 12,
   FONT_SIZE_MAX: 64,
+}));
+
+// The current view's side modes and size: their own tests cover which view's they are; the bar asks for caption mode's.
+const sideModes = vi.hoisted(() => ({ surface: '', setMine: vi.fn(), setTheirs: vi.fn() }));
+vi.mock('../Display/useSideModes', () => ({
+  useSideModes: (surface: string) => {
+    sideModes.surface = surface;
+    return { mine: modes.speaker, theirs: modes.participant, setMine: sideModes.setMine, setTheirs: sideModes.setTheirs };
+  },
+}));
+const viewSize = vi.hoisted(() => ({ surface: '', size: 24, setSize: vi.fn() }));
+vi.mock('../Display/useViewSize', () => ({
+  useViewSize: (surface: string) => {
+    viewSize.surface = surface;
+    return { size: viewSize.size, min: 12, max: 64, setSize: viewSize.setSize };
+  },
+}));
+vi.mock('../Display/ViewCycleButton', () => ({
+  ViewCycleButton: (p: { surface: string }) =>
+    require('react').createElement('div', { 'data-testid': 'view-button', 'data-surface': p.surface }),
+}));
+// The gear popover's child window, drawn in place so the popover's props can be read.
+vi.mock('./ChildWindowPopover', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ChildWindowPopover: (p: { open: boolean; children: React.ReactNode }) => (p.open ? p.children : null),
 }));
 
 // Drag/resize hook is irrelevant here.
@@ -41,12 +67,19 @@ vi.mock('./useOverlayDragResize', () => ({
 
 // Stub the child components so we only assert SubtitleBar's own controls and
 // don't pull conversationDisplayStore / ServiceFactory transitively.
-vi.mock('../MainPanel/DisplayModeButton', () => ({ default: () => null }));
+// The display-mode button is a marker of the mode it is handed: its own tests cover the click.
+vi.mock('../MainPanel/DisplayModeButton', () => ({
+  default: (p: { scope: string; value: string; onChange: (m: string) => void }) =>
+    require('react').createElement('button', { 'data-testid': `display-mode-${p.scope}`, 'data-mode': p.value, onClick: () => p.onChange('none') }),
+}));
 vi.mock('../MainPanel/ExportButton', () => ({
   ExportMenuButton: (p: { popoverHost?: string }) =>
     require('react').createElement('div', { 'data-testid': 'export-menu-button', 'data-host': p.popoverHost }),
 }));
-vi.mock('../Display/DisplaySettingsPopover', () => ({ default: () => null }));
+const popover = vi.hoisted(() => ({ readingTargets: undefined as unknown }));
+vi.mock('../Display/DisplaySettingsPopover', () => ({
+  default: (p: { readingTargets?: unknown }) => { popover.readingTargets = p.readingTargets; return null; },
+}));
 
 const baseProps = {
   sessionElapsedMs: 0,
@@ -62,6 +95,78 @@ beforeEach(() => {
   cleanup();
   setSubtitleFullscreen.mockClear();
   fullscreenValue = false;
+  modes.speaker = 'both';
+  modes.participant = 'both';
+  modes.view = 'expanded';
+  sideModes.setMine.mockClear();
+  sideModes.setTheirs.mockClear();
+  viewSize.size = 24;
+  viewSize.setSize.mockClear();
+  popover.readingTargets = undefined;
+});
+
+// Three views (spec 2026-12-09, toolbar and caption bar): a view button that cycles through them in place of the
+// compact toggle; A− / A+ and the side buttons act on the current view's settings; readings are offered in the views
+// that draw them.
+describe('SubtitleBar view controls', () => {
+  it("has caption mode's view button in place of the compact toggle", () => {
+    render(<SubtitleBar {...baseProps} surface="electron" />);
+    expect(screen.getByTestId('view-button').getAttribute('data-surface')).toBe('subtitle');
+    expect(screen.queryByRole('button', { name: /compact view|expanded view/i })).toBeNull();
+  });
+
+  it("steps the current view's size by 2, and stops at its range's end", () => {
+    const { unmount } = render(<SubtitleBar {...baseProps} />);
+    expect(viewSize.surface).toBe('subtitle');
+    fireEvent.click(screen.getByRole('button', { name: 'Increase font size' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decrease font size' }));
+    expect(viewSize.setSize.mock.calls).toEqual([[26], [22]]);
+    unmount();
+    viewSize.size = 64;
+    render(<SubtitleBar {...baseProps} />);
+    expect((screen.getByRole('button', { name: 'Increase font size' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows and sets the current view's side modes", () => {
+    modes.speaker = 'source';
+    render(<SubtitleBar {...baseProps} speakerActive participantActive />);
+    expect(sideModes.surface).toBe('subtitle');
+    expect(screen.getByTestId('display-mode-speaker').getAttribute('data-mode')).toBe('source');
+    fireEvent.click(screen.getByTestId('display-mode-speaker'));
+    fireEvent.click(screen.getByTestId('display-mode-participant'));
+    expect(sideModes.setMine).toHaveBeenCalledWith('none');
+    expect(sideModes.setTheirs).toHaveBeenCalledWith('none');
+  });
+
+  const JA = new Set(['ja']);
+  it.each([
+    ['expanded', 'electron', JA],
+    ['focus', 'electron', JA],
+    ['compact', 'electron', undefined],
+    ['focus', 'extension-overlay', undefined],
+  ] as const)('offers readings in the %s view on the %s surface: %s', (view, surface, expected) => {
+    modes.view = view;
+    render(<SubtitleBar {...baseProps} surface={surface} readingTargets={JA as never} />);
+    fireEvent.click(screen.getByRole('button', { name: /settings/i }));
+    expect(popover.readingTargets).toBe(expected);
+  });
+});
+
+// A session that only transcribes shows a leg set to translations as the original (SubtitleView): the bar's buttons
+// say what the bands show, and the stored mode stays (owner, 2026-12-08).
+describe('SubtitleBar display-mode buttons', () => {
+  it('show a leg set to translations as showing the original while the session only transcribes', () => {
+    modes.speaker = 'translation';
+    render(<SubtitleBar {...baseProps} speakerActive participantActive transcribesOnly />);
+    expect(screen.getByTestId('display-mode-speaker').getAttribute('data-mode')).toBe('source');
+    expect(screen.getByTestId('display-mode-participant').getAttribute('data-mode')).toBe('both');
+  });
+
+  it('show the stored mode while the session translates', () => {
+    modes.speaker = 'translation';
+    render(<SubtitleBar {...baseProps} speakerActive />);
+    expect(screen.getByTestId('display-mode-speaker').getAttribute('data-mode')).toBe('translation');
+  });
 });
 
 describe('SubtitleBar fullscreen button', () => {

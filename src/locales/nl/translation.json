@@ -175,7 +175,7 @@
     "vadPreSpeechPadDurationTooltip": "Bewaart de audio vlak voordat spraak wordt gedetecteerd, zodat de eerste klank van een zin niet wordt afgekapt. Hogere waarden sturen ook meer geluid van vóór het spreken naar de herkenning.",
     "smartTurn": "Slim",
     "smartTurnCheckAfter": "Controleren na",
-    "smartTurnCheckAfterTooltip": "Hoe lang een pauze duurt voordat Smart Turn controleert of je klaar bent met praten. Zo ja, dan eindigt het segment meteen in plaats van de max. wachttijd af te wachten.",
+    "smartTurnCheckAfterTooltip": "Hoe lang een pauze duurt voordat Smart Turn controleert of je klaar bent met praten. Zo ja, dan eindigt het segment meteen in plaats van de max. wachttijd af te wachten. Lagere waarden beëindigen segmenten eerder, maar knippen ook vaker bij pauzes midden in een zin.",
     "smartTurnThreshold": "Beurtdrempel",
     "smartTurnThresholdTooltip": "Hoe zeker Smart Turn moet zijn dat je klaar bent voordat het het segment beëindigt. Lagere waarden beëindigen meer segmenten eerder, maar knippen ook vaker bij pauzes midden in een zin.",
     "smartTurnMaxWait": "Max. wachttijd",
@@ -403,6 +403,9 @@
     "virtualMicTabs": "Virtuele microfoon · het vergadertabblad",
     "lockedByMode": "Niet beschikbaar in de modus \"{{mode}}\". Je instelling blijft bewaard.",
     "rowLockedByRun": "Vastgezet voor deze sessie; stop haar om te wijzigen.",
+    "onlyTranscribes": "Deze sessie transcribeert alleen.",
+    "translateNotFaceToFace": "Niet beschikbaar bij een gesprek van aangezicht tot aangezicht: nog geen dienst die alleen transcribeert, ondersteunt dit.",
+    "translateNeedsTranscriber": "Deze dienst vertaalt zodra hij verbindt en kan dus niet alleen transcriberen. Kies een transcriptiedienst die dat wel kan.",
     "realVoiceVolume": "Originele Audio Volume",
     "mutualExclusivityNotice": "Audioconflict",
     "mutualExclusivityParticipantTitle": "Kan Audio van de ander niet inschakelen",
@@ -529,11 +532,11 @@
   "providers": {
     "kizunaai_soniox": {
       "name": "KizunaAI",
-      "description": "60 talen, 3.600 taalparen · kloon je eigen stem"
+      "description": "60 talen, 3.600 taalparen · kloon je eigen stem · herkent de taal die ik spreek (als alleen mijn kant wordt vertaald) · geen modellen om op deze computer te draaien"
     },
     "kizunaai_qwen": {
       "name": "KizunaAI",
-      "description": "60 talen (29 gesproken) · deel je scherm voor correcte namen en termen"
+      "description": "60 talen (29 gesproken) · deel je scherm voor correcte namen en termen · stemklonen · geen modellen om op deze computer te draaien"
     },
     "openai": {
       "name": "OpenAI Realtime",
@@ -602,6 +605,8 @@
     "local_inference": {
       "name": "Dit apparaat",
       "nameWithNative": "Dit apparaat (WASM/WebGPU)",
+      "retiring": "Wordt niet meer bijgewerkt",
+      "retiringHint": "Wordt niet meer bijgewerkt. Stap over op {{native}} in “Sessie en audio”.",
       "description": "Werkt zodra de modellen op deze computer zijn gedownload; de eerste keer moet er enkele GB worden gedownload.",
       "modelAsr": "ASR",
       "modelTranslation": "MT",
@@ -636,7 +641,8 @@
     "openai_compatible": {
       "name": "OpenAI-compatibele dienst",
       "description": "OpenRouter, DeepSeek, Ollama en andere, op het adres dat je invoert"
-    }
+    },
+    "oneStop": "Alles in één · geen sleutel"
   },
   "logsPanel": {
     "autoScrollOn": "Auto-scroll aan",
@@ -689,9 +695,7 @@
     "clearConversation": "Gesprek wissen",
     "decreaseFontSize": "Lettergrootte verkleinen",
     "increaseFontSize": "Lettergrootte vergroten",
-    "compactView": "Compacte weergave",
     "displaySettings": "Weergave-instellingen",
-    "expandedView": "Uitgebreide weergave",
     "displayMode": {
       "speaker": "Ik",
       "participant": "Ander",
@@ -770,6 +774,48 @@
     "clickToCancel": "Klik om te annuleren",
     "whatIHear": "Wat ik hoor",
     "audioSettings": "Audio-instellingen"
+  },
+  "displayView": {
+    "cycle": "Weergave: {{view}} (klik om over te schakelen naar {{next}})",
+    "menu": "Weergave",
+    "expanded": "Gedetailleerd",
+    "compact": "Compact",
+    "focus": "Focus"
+  },
+  "focusView": {
+    "bigColor": "Grote tekst",
+    "smallColor": "Kleine tekst",
+    "smallScale": "Grootte kleine tekst",
+    "autoColour": "Auto (kleur grote tekst, gedempt)",
+    "header": "Naam en tijd",
+    "headers": {
+      "label": "Eén regel",
+      "avatar": "Met avatar",
+      "time": "Alleen tijd",
+      "none": "Verborgen"
+    },
+    "emphasisRow": "Grote tekst toont",
+    "emphasis": {
+      "translation": "Vertaling",
+      "source": "Origineel"
+    },
+    "size": "Grootte grote tekst",
+    "smaller": "Grote tekst kleiner",
+    "larger": "Grote tekst groter",
+    "weight": "Dikte grote tekst",
+    "weights": {
+      "regular": "Normaal",
+      "medium": "Medium",
+      "bold": "Vet"
+    },
+    "dimMine": "Wat ik zei dimmen",
+    "lines": "Getoonde zinnen",
+    "alignRow": "Uitlijning",
+    "align": {
+      "center": "Gecentreerd",
+      "start": "Links"
+    },
+    "fadeOlder": "Oudere zinnen laten vervagen"
   },
   "modePicker": {
     "modeYou": "Ik",
@@ -1010,7 +1056,7 @@
       "summary": "{{count}} gedownload, samen {{size}}",
       "import": "Model uit bestanden importeren",
       "sessionTitle": "Modellen voor de sessie (de dienst ‘Dit apparaat’)",
-      "sessionHint": "Stappen die in ‘Talen en samenstelling’ op ‘Dit apparaat’ staan, gebruiken de modellen die hier zijn gedownload.",
+      "sessionHint": "Stappen die in ‘Sessie en audio’ op ‘Dit apparaat’ staan, gebruiken de modellen die hier zijn gedownload.",
       "otherLanguages": "Modellen voor andere talen ({{count}})",
       "helpersTitle": "Hulpmodellen",
       "helpersHint": "Kleine modellen die bij geen enkele stap horen.",
@@ -1035,16 +1081,18 @@
       "tabNone": "Geen modellen gedownload",
       "tabs": "Engine",
       "toHelpers": "Hulpmodellen",
-      "downloadedChoose": "Gedownload. Kies het in “Talen en opstelling” om het in een sessie te gebruiken.",
+      "downloadedChoose": "Gedownload. Kies het in “Sessie en audio” om het in een sessie te gebruiken.",
       "goChoose": "Kiezen",
       "dismiss": "Sluiten",
-      "webgpuHintNamed": "Draait in het eigen venster van de app en gebruikt de GPU als die er is. Stappen die op “{{provider}}” staan in “Talen en opstelling” gebruiken de hier gedownloade modellen.",
+      "webgpuHintNamed": "Draait in het eigen venster van de app en gebruikt de GPU als die er is. Stappen die op “{{provider}}” staan in “Sessie en audio” gebruiken de hier gedownloade modellen.",
       "otherDirection": "De modellen voor {{from}} → {{to}} worden getoond, de richting waar je vandaan komt.",
       "showDirection": "Toon {{from}} → {{to}}"
     },
     "streaming": "Streaming",
     "clonesVoices": "Kloont stemmen",
     "cloneOnly": "Alleen modellen die een stem kunnen klonen",
+    "liveText": "Tekst tonen tijdens het spreken",
+    "liveTextHelp": "Voert de spraakherkenning tijdens het spreken opnieuw uit, zodat tekst en vertalingen eerder verschijnen. Gebruikt meer GPU of CPU.",
     "faster": "Sneller",
     "gradeNone": "Nauwkeurigheid in {{language}} is niet gemeten",
     "speedNone": "Snelheid is niet gemeten",
@@ -1189,8 +1237,6 @@
       "stop": "Sessie stoppen",
       "fontDecrease": "Lettergrootte verkleinen",
       "fontIncrease": "Lettergrootte vergroten",
-      "expand": "Uitgebreide weergave",
-      "compact": "Compacte weergave",
       "clear": "Conversatie wissen",
       "settings": "Ondertitelinstellingen",
       "alwaysOnTop": "Altijd op voorgrond",
@@ -1539,7 +1585,7 @@
     },
     "lineup": {
       "title": "De opstelling die hiermee wordt ingesteld",
-      "later": "Elke stap kun je later wijzigen bij Instellingen → Talen en opstelling."
+      "later": "Elke stap kun je later wijzigen bij Instellingen → Sessie en audio."
     }
   },
   "tour": {
@@ -1641,6 +1687,8 @@
     "lineup_source_not_fixed": "{{provider}} moet weten welke taal er gesproken wordt. Kies die in plaats van ‘Automatische Detectie’, of kies een andere vertaaldienst.",
     "lineup_pair_not_translated": "{{provider}} vertaalt niet {{source}} → {{target}}. Kies andere talen, of een andere vertaaldienst.",
     "lineup_face_to_face_apart": "‘Face-to-face’ heeft één dienst nodig die transcribeert en vertaalt. Kies {{provider}} ook voor de vertaling, of zet ‘Waar is de ander’ op ‘In een vergadering’.",
+    "lineup_not_transcribing_alone": "‘Vertalen’ staat uit (alleen transcriberen) en {{provider}} kan niet zelfstandig transcriberen. Kies een andere dienst voor de transcriptie of zet ‘Vertalen’ weer aan.",
+    "lineup_face_to_face_transcribing_only": "Alleen transcriberen is niet beschikbaar bij face-to-face. Zet ‘Vertalen’ weer aan of laat de ander deelnemen vanuit een vergadering.",
     "session_in_use": "Een ander venster of apparaat gebruikt dit account. Stop de sessie daar, of probeer het over een minuut opnieuw als Sokuji net onverwacht is afgesloten.",
     "previous_session_ending": "Uw vorige sessie wordt nog beëindigd. Probeer het over een minuut opnieuw.",
     "app_capture_lost_using_system_audio": "Het vastleggen van de app is gestopt, dus wordt nu alle systeemaudio vertaald.",
@@ -1693,7 +1741,7 @@
     "org_wallet_frozen_owner_unnamed": "Het account van de organisatie is gepauzeerd. Neem contact op met Sokuji-support of gebruik je eigen saldo.",
     "model_missing": "De dienst biedt dit model niet aan: {{detail}}",
     "quota": "Het account bij de dienst heeft geen tegoed meer: {{detail}}",
-    "text_model_unset": "Kies een model voor de vertaling, of typ de naam ervan, bij ‘Talen en opstelling’.",
+    "text_model_unset": "Kies een model voor de vertaling, of typ de naam ervan, bij ‘Sessie en audio’.",
     "address_missing": "Voer het adres van de compatibele dienst in bij ‘Accounts en sleutels’ voordat je begint.",
     "address_invalid": "Het adres van de compatibele dienst is niet bruikbaar: {{detail}}",
     "saved_to_history": "Opgeslagen in Geschiedenis: je kunt de transcriptie bekijken en notities schrijven.",
@@ -1888,7 +1936,7 @@
     "partlyLocked": "Deels vergrendeld tijdens een sessie",
     "lockedLine": "Er loopt een sessie. Talen, opstelling, woordenlijst, modellen en sleutels zijn vergrendeld; audio, weergave en de rest kun je wijzigen.",
     "categories": {
-      "lineup": "Talen en opstelling",
+      "lineup": "Sessie en audio",
       "words": "Woordenlijst en achtergrond",
       "accounts": "Accounts en sleutels",
       "models": "Lokale modellen en opslag",
@@ -1897,20 +1945,13 @@
       "history": "Geschiedenis en notities",
       "general": "Algemeen"
     },
-    "groups": {
-      "session": "Sessie",
-      "providers": "Aanbieders en modellen",
-      "devices": "Apparaten en weergave",
-      "data": "Gegevens",
-      "app": "App"
-    },
     "words": {
-      "lineup": "taal, talen, spraakmodus, push-to-talk, transcriptie, vertaling, spraak, stem, aanbieder, model, opstelling",
+      "lineup": "taal, talen, spraakmodus, push-to-talk, transcriptie, vertaling, spraak, stem, aanbieder, model, opstelling, microfoon, ruisonderdrukking, echo, luidspreker, koptelefoon, meeluisteren, doorgifte, virtuele microfoon, systeemaudio",
       "words": "woordenlijst, termen, glossarium, achtergrond",
       "accounts": "account, inloggen, API-sleutel, sleutels, inloggegevens, saldo",
       "models": "modellen, downloaden, opslag, verwijderen, schijf",
       "audio": "microfoon, ruisonderdrukking, echo, luidspreker, koptelefoon, meeluisteren, doorgifte, virtuele microfoon, systeemaudio",
-      "display": "lettertype, grootte, kleur, compact, ondertitels, bijschriften, voorbeeld",
+      "display": "lettertype, grootte, kleur, weergave, gedetailleerd, compact, focusweergave, focus, ondertitels, bijschriften, voorbeeld",
       "history": "geschiedenis, notities, map",
       "general": "interfacetaal, uiterlijk, thema, updates, logboeken, installatie, help, versie"
     },
@@ -1980,6 +2021,7 @@
         "keyNotVerified": "Sleutel niet gecontroleerd",
         "checkingKey": "Sleutel controleren…",
         "notUsed": "Deze keer niet gebruikt",
+        "notTranscribingAlone": "Deze dienst kan niet alleen transcriberen.",
         "languageNotSpoken": "Taal niet ondersteund",
         "cannotCombine": "Niet te combineren",
         "notAvailable": "Hier niet beschikbaar",
@@ -1988,6 +2030,10 @@
       },
       "speechModeHint": "Wanneer een stuk spraak naar de vertaling gaat; vast tijdens een sessie",
       "hint": "Welke dienst elke stap doet",
+      "localEngine": {
+        "notice": "“{{old}}” wordt niet meer bijgewerkt. “{{native}}” is sneller en kan meer herkenningsmodellen gebruiken.",
+        "switch": "Overstappen op {{native}}"
+      },
       "uses": {
         "turn": "Einde beurt",
         "key": "Toets",
@@ -2027,13 +2073,15 @@
       "notesNeedSignInOrChoose": "Log in, of kies hier OpenAI, om notities te laten schrijven.",
       "notesNeedSignInOrKeyAndChoose": "Log in, of voeg een OpenAI-sleutel toe bij ‘Accounts en sleutels’ en kies hier OpenAI, om notities te laten schrijven.",
       "speechNotUsed": "Deze keer wordt niets voorgelezen: de vertaling verschijnt alleen als tekst.",
-      "speechHowToHear": "Wil je dat ze wordt voorgelezen, kies dan ‘horen’ in de zin hierboven."
+      "speechHowToHear": "Wil je dat ze wordt voorgelezen, kies dan ‘horen’ in de zin hierboven.",
+      "onlyTranscribes": "Deze sessie transcribeert alleen. Zet hierboven „Vertalen” weer aan om te vertalen.",
+      "moreAfterSetup": "Andere diensten verschijnen hier zodra ze zijn ingesteld in ‘Accounts en sleutels’."
     },
     "display": {
       "surface": "Welke weergave",
       "main": "Hoofdvenster",
       "captions": "Ondertitelmodus",
-      "compact": "Compacte weergave",
+      "shared": "Gedetailleerd en Compact delen deze instellingen.",
       "fontSize": "Tekstgrootte",
       "smaller": "Kleinere tekst",
       "larger": "Grotere tekst",
@@ -2050,10 +2098,13 @@
       "empty": "Hier wordt nu niets getoond: beide kanten staan op 'Niets'."
     },
     "intro": {
-      "accounts": "Accounts en sleutels: elke dienst vul je één keer in. Wat hij doet, kies je daarna bij ‘Talen en opstelling’.",
+      "accounts": "Accounts en sleutels: elke dienst vul je één keer in. Wat hij doet, kies je daarna bij ‘Sessie en audio’.",
       "models": "Alle modellen die op deze computer staan, beheer je hier: die van de sessies, de hulpmodellen en geïmporteerde stemmen.",
       "audio": "Microfoon, spraak en het geluid van de andere kant. Alles behalve ‘Vertaling die de andere kant hoort’ kun je tijdens een sessie wijzigen.",
       "display": "Dezelfde waarden als de knoppen boven het gesprek en op de ondertitelbalk: waar je ze ook wijzigt, ze gelden meteen. Het hoofdvenster en de ondertitelmodus hebben elk hun eigen."
+    },
+    "flow": {
+      "changeTheirAudio": "Audio van de andere kant wijzigen"
     },
     "audio": {
       "micHint": "Waar mijn stem binnenkomt",
@@ -2068,8 +2119,25 @@
         "caption": "Waar het geluid heen gaat. Heldere lijnen staan nu aan, gestippelde uit; ze volgen de schakelaars hieronder.",
         "translate": "Vertalen",
         "speech": "Spraak",
+        "transcribe": "Transcriberen",
+        "transcribeTranslate": "Transcriberen + vertalen",
+        "transcribeTranslateSpeech": "Transcriberen + vertalen + spraak",
+        "joiner": " + ",
+        "notes": "Notities",
+        "notInEffect": "· nog niet van kracht",
         "ariaSteps": "Waar het geluid heen gaat: wat ik zeg wordt vertaald en dan spraak, die naar de virtuele microfoon voor de andere kant gaat en ook bij mij speelt als ik meeluister; wat de andere kant zegt wordt vertaald en dan spraak, die op mijn afspeelapparaat speelt. Staat een spraakschakelaar uit, dan wordt er vertaald maar niet gesproken.",
-        "goTo": "Ga naar de instelling ‘{{name}}’"
+        "goTo": "Ga naar de instelling ‘{{name}}’",
+        "translateTipOn": "Vertalen · aan. Uit betekent alleen transcriberen; beide rijen veranderen samen.",
+        "translateTipOff": "Vertalen · uit: deze sessie transcribeert alleen.",
+        "switchOtherHears": "De andere kant hoort",
+        "switchIHear": "Ik hoor",
+        "switchLive": "Live",
+        "switchAfter": "Achteraf",
+        "groupBoth": "Beide kanten",
+        "groupMine": "Wat ik zeg",
+        "groupTheirs": "Wat de andere kant zegt",
+        "groupNotes": "Notities",
+        "translateHint": "Uit = alleen transcriberen"
       }
     },
     "general": {
@@ -2249,13 +2317,13 @@
     "saveNotesTxt": "Notities opslaan (.txt)",
     "copyNotes": "Notities kopiëren",
     "notesFailure": {
-      "no-service": "Er is geen dienst voor notities ingesteld. Kies er een bij ‘Talen en opstelling’ en voeg de sleutel toe.",
+      "no-service": "Er is geen dienst voor notities ingesteld. Kies er een bij ‘Sessie en audio’ en voeg de sleutel toe.",
       "no-topics": "Het model schreef geen onderwerpen.",
       "not-json": "Het model antwoordde niet in de verwachte vorm.",
       "no-answer": "Het model gaf geen antwoord.",
       "network": "De dienst voor notities was niet bereikbaar.",
       "timeout": "De dienst voor notities antwoordde niet op tijd.",
-      "no-model": "Er is geen model voor notities gekozen. Kies er een op de kaart ‘Notities’ bij ‘Talen en opstelling’.",
+      "no-model": "Er is geen model voor notities gekozen. Kies er een op de kaart ‘Notities’ bij ‘Sessie en audio’.",
       "refused": "De dienst weigerde het verzoek ({{status}}).",
       "sign-in": "Meld je aan bij Kizuna AI om er notities mee te schrijven.",
       "unavailable": "Notities van Kizuna AI zijn nog niet beschikbaar.",
@@ -2348,7 +2416,7 @@
     "notesExplainKizuna": "Voor elke sessie gaan de tekst van de zinnen, hun nummers, welke kant en welke spreker ze zei en de schrijfwijzen uit je woordenlijst via de server van Kizuna AI naar OpenAI, dat de notities schrijft. Kizuna AI bewaart er niets van. Het wordt betaald uit het saldo dat je sessies betaalt. Nooit de audio of de vertaling.",
     "liveExplainKizuna": "Tijdens een sessie gaan elke 20 seconden de nieuwe zinnen (hun tekst, nummers en welke kant en welke spreker ze zei), de notities tot nu toe en de schrijfwijzen uit je woordenlijst via de server van Kizuna AI naar OpenAI, dat de notities schrijft. Kizuna AI bewaart er niets van. Het wordt betaald uit het saldo dat je sessies betaalt. Nooit de audio of de vertaling.",
     "notesModelKizuna": "Kizuna AI schrijft de notities met {{model}}.",
-    "notesModelLineUp": "Wordt gekozen met de dienst voor notities, op de kaart ‘Notities’ bij ‘Talen en opstelling’.",
+    "notesModelLineUp": "Wordt gekozen met de dienst voor notities, op de kaart ‘Notities’ bij ‘Sessie en audio’.",
     "copyConversation": "Gesprek kopiëren",
     "saveConversationTxt": "Gesprek opslaan (.txt)",
     "saveConversationJson": "Gesprek opslaan (.json)",
@@ -2516,6 +2584,12 @@
       "ios": "iPhone",
       "android": "Android",
       "both": "iPhone en Android"
+    },
+    "localEngine": {
+      "title": "“{{old}}” wordt niet meer bijgewerkt",
+      "body": "Je opstelling gebruikt het. “{{native}}” is sneller en kan meer herkenningsmodellen gebruiken.",
+      "showMe": "Laat zien",
+      "notNow": "Niet nu"
     }
   }
 }

@@ -25,9 +25,10 @@ vi.mock('./useSubtitleChrome', () => ({
 }));
 type HoldToTalkProp = { onPress: () => void; onRelease: () => void; onHeldChange?: (held: boolean) => void };
 vi.mock('./SubtitleBar', () => ({
-  default: (p: { sessionControl?: unknown; speakerActive: boolean; participantActive: boolean; sourceLanguageCode: string; onExit?: () => void; sessionElapsedMs: number; holdToTalk?: HoldToTalkProp }) =>
+  default: (p: { sessionControl?: unknown; speakerActive: boolean; participantActive: boolean; sourceLanguageCode: string; onExit?: () => void; sessionElapsedMs: number; holdToTalk?: HoldToTalkProp; transcribesOnly?: boolean }) =>
     require('react').createElement('div', {
       'data-testid': 'bar',
+      'data-transcribes-only': p.transcribesOnly ? 'yes' : 'no',
       'data-control': p.sessionControl ? 'yes' : 'no',
       'data-legs': `${p.speakerActive}/${p.participantActive}`,
       'data-pair': p.sourceLanguageCode,
@@ -47,13 +48,20 @@ vi.mock('./SubtitleBar', () => ({
     }),
 }));
 // Compact unless a case says otherwise; reset before each.
-const view = vi.hoisted(() => ({ compactMode: true }));
+const view = vi.hoisted(() => ({ compactMode: true, mode: 'both', focus: false }));
 vi.mock('../../stores/subtitleStore', () => ({
-  useSubtitleSettings: () => ({ fontSize: 24, compactMode: view.compactMode, sourceTextColor: '#fff', translationTextColor: '#9ad0ff' }),
-  useSubtitleSpeakerDisplayMode: () => 'both',
-  useSubtitleParticipantDisplayMode: () => 'both',
+  useSubtitleSettings: () => ({
+    fontSize: 24, compactMode: view.compactMode, sourceTextColor: '#fff', translationTextColor: '#9ad0ff',
+    view: view.focus ? 'focus' : view.compactMode ? 'compact' : 'expanded',
+  }),
+  useSubtitleSpeakerDisplayMode: () => view.mode,
+  useSubtitleParticipantDisplayMode: () => view.mode,
   useSubtitleNewItemHighlightEnabled: () => false,
   useSubtitleShowReadings: () => false,
+}));
+// The side modes of the view on screen: the Focus view's own come through the same hook (useSideModes.test.ts).
+vi.mock('../Display/useSideModes', () => ({
+  useSideModes: () => ({ mine: view.mode, theirs: view.mode, setMine: () => {}, setTheirs: () => {} }),
 }));
 
 const { SubtitleView } = await import('./SubtitleView');
@@ -73,9 +81,29 @@ beforeEach(() => {
   cleanup();
   useSubtitleChromeMock.mockClear();
   view.compactMode = true;
+  view.mode = 'both';
+  view.focus = false;
 });
 
 describe('SubtitleView', () => {
+  it('shows the original of a translations-only leg while transcribing only, and the translations again when not (owner, 2026-12-08)', () => {
+    view.mode = 'translation';
+    const a = render(<SubtitleView surface="electron" model={{ entries: [entry], lit: new Map(), session: session({ transcribesOnly: true }) }} controls={controls()} />);
+    expect(a.container.querySelector('.subtitle-stream__line')?.textContent).toBe('Hello.');
+    a.unmount();
+    const b = render(<SubtitleView surface="electron" model={{ entries: [entry], lit: new Map(), session: session() }} controls={controls()} />);
+    expect(b.container.querySelector('.subtitle-stream__line')).toBeNull();
+  });
+
+  // The bar's display-mode buttons say what the bands show, so it is told the same fact.
+  it('tells the bar whether the session only transcribes', () => {
+    const a = render(<SubtitleView surface="electron" model={{ entries: [entry], lit: new Map(), session: session({ transcribesOnly: true }) }} controls={controls()} />);
+    expect(a.getByTestId('bar').getAttribute('data-transcribes-only')).toBe('yes');
+    a.unmount();
+    const b = render(<SubtitleView surface="electron" model={{ entries: [entry], lit: new Map(), session: session() }} controls={controls()} />);
+    expect(b.getByTestId('bar').getAttribute('data-transcribes-only')).toBe('no');
+  });
+
   it('draws the host\u2019s status line under the body while running, on the Electron surface\u2019s expanded view only', () => {
     view.compactMode = false;
     const line = <div data-testid="status-line-slot" />;
@@ -96,6 +124,23 @@ describe('SubtitleView', () => {
     const { queryByTestId, container } = render(<SubtitleView surface="electron" model={{ entries: [entry], lit: new Map(), session: session() }} controls={controls()} statusLine={line} />);
     expect(container.querySelector('.subtitle-stream.compact')).not.toBeNull();
     expect(queryByTestId('status-line-slot')).toBeNull();
+  });
+
+  it('draws the Focus captions and no status line in the Focus view', () => {
+    view.focus = true;
+    view.compactMode = false;
+    const line = <div data-testid="status-line-slot" />;
+    const { queryByTestId, container } = render(<SubtitleView surface="electron" model={{ entries: [entry], lit: new Map(), session: session() }} controls={controls()} statusLine={line} />);
+    expect(container.querySelector('.focus-cap .focus-ex')).not.toBeNull();
+    expect(queryByTestId('status-line-slot')).toBeNull();
+  });
+
+  // PR review: under "both" the translation is the big side; a session that only transcribes never has one.
+  it('draws the original big in the Focus view while transcribing only', () => {
+    view.focus = true;
+    view.compactMode = false;
+    const { container } = render(<SubtitleView surface="electron" model={{ entries: [entry], lit: new Map(), session: session({ transcribesOnly: true }) }} controls={controls()} />);
+    expect(container.querySelector('.focus-cap .focus-line--big')?.textContent).toBe('Hello.');
   });
 
   it('never shows a negative elapsed time when the session arrives after mount', () => {

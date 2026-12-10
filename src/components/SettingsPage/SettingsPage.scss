@@ -1,4 +1,32 @@
+@use 'sass:math';
 @use '../Settings/shared/variables' as vars;
+
+// A wide window (owner, 2026-12-07): every category's content is one column at most this wide, centred in the space
+// right of the navigation, so a full-screen window no longer leaves half of itself empty. One width for every category
+// (owner, 2026-12-08), so switching categories never moves the column's edges; a narrower window narrows the column.
+$settings-column: 900px;
+// A category's icon in the navigation; NAV_ICON_SIZE in SettingsPage.tsx draws it at this size.
+$nav-icon: 16px;
+// The line-up's control column (owner, 2026-12-09: the line-up drawn as the General page's rows): a stage's service and
+// every option's control sit in it, on the right; narrower than `$lineup-rows-min` the rows stack again.
+$lineup-control: 320px;
+$lineup-rows-min: 600px;
+
+// A row of the line-up (owner, 2026-12-09: the General page's rows): the name's column, then the control column; each
+// child takes the whole row unless it says which column it is in. Narrower than `$lineup-rows-min`, one column.
+@mixin lineup-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) $lineup-control;
+  column-gap: 12px;
+  align-items: center;
+  > * { grid-column: 1 / -1; }
+  @container lineup (max-width: #{$lineup-rows-min}) { display: block; }
+}
+
+// Controls take the page's type rather than the browser's, with no weight of their own: a control's own size (a
+// button's 12px) wins wherever its stylesheet loads. Scoped `.settings-page :where(…)`, this outweighed one-class rules
+// loaded earlier and drew their buttons at 13px (owner, 2026-12-09: one type scale).
+:where(.settings-page) :where(button, input, select, textarea) { font: inherit; }
 
 // The settings page: on a wide desktop window the navigation beside the content; otherwise one at a time.
 .settings-page {
@@ -10,9 +38,11 @@
   background: vars.$bg-page;
   color: vars.$text-primary;
   // One body size for the whole page (the mock's 13px); controls take the page's type rather than the browser's.
+  // Every text on the settings pages takes one of five sizes (owner, 2026-12-09): 18 a page's title; 14 a heading, or
+  // the name of a provider, account or group; 13 a setting's name, a field's value, body text; 12 a description, hint
+  // or state, a button or link; 11 a chip or tag. The display preview follows the conversation's own size instead.
   font-size: 13px;
   line-height: 1.5;
-  :where(button, input, select, textarea) { font: inherit; }
 
   &__locked {
     padding: vars.$space-2 vars.$space-4;
@@ -72,12 +102,11 @@
     input { flex: 1; min-width: 0; border: none; background: transparent; color: inherit; font: inherit; outline: none; }
   }
 
+  // The list of categories (and History's items): one level, no headings (owner, 2026-12-09).
   &__group {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    // On the line of the Back arrow and the search glass (owner, 2026-11-19); its items one step in from it.
-    h3 { margin: vars.$space-2 0 vars.$space-1; padding-inline: vars.$space-3; font-size: vars.$font-caption; font-weight: vars.$weight-medium; color: vars.$text-muted; }
   }
 
   &__item {
@@ -85,9 +114,9 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
-    // The text one step in from its group's heading, which is on the line of the Back arrow and the search glass (owner,
-    // 2026-11-19: the headings and their items keep their levels); the highlight still starts at the search box's edge.
-    padding: 6px vars.$space-3 6px vars.$space-6;
+    // The text on the line of the Back arrow and the search glass (owner, 2026-11-19); the highlight starts at the search
+    // box's edge.
+    padding: 6px vars.$space-3;
     border: none;
     border-radius: vars.$radius-md;
     background: transparent;
@@ -99,6 +128,10 @@
     &.is-current { background: color-mix(in srgb, vars.$color-primary 14%, transparent); color: vars.$text-primary; }
     &:focus-visible { @include vars.focus-ring; }
   }
+
+  // A category's icon, then its title; the session lock note below starts under the title, past the icon and the gap.
+  &__item-name { display: inline-flex; align-items: center; gap: vars.$space-2; }
+  &__item-name + small { padding-inline-start: $nav-icon + vars.$space-2; }
 
   &__content {
     flex: 1;
@@ -113,7 +146,7 @@
       align-items: flex-start;
       gap: 6px;
       width: 100%;
-      // The mock caps the content at 720px and keeps the padding outside it.
+      // The mock caps the content at 720px and keeps the padding outside it (the wide settings page: below).
       max-width: 720px + 2 * 28px;
       box-sizing: border-box;
       padding: 20px 28px 8px;
@@ -150,25 +183,35 @@
   }
 }
 
-// Languages and line-up, as the mock draws them (v18): the pair, the speech mode and its summary box, then one
-// card per stage — its name and state on one line, the choice under it; the stages one provider serves over one
-// connection outlined together. The provider's own options stay folded under the cards.
-.lineup-category {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+// Why a hear-or-read word cannot be changed now, and the way to fix it (the audio settings, or the other side's source).
+// Not under `.lineup-category`: the sentence sits above the session page's tabs (owner, 2026-12-08), and the flex row's
+// gap keeps the button off the text however the line wraps.
+.language-receive-reason {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 4px 0 0;
+  font-size: 12px; color: vars.$text-muted;
+}
+.language-receive-reason__link {
+  padding: 0; border: none; background: none; font: inherit; color: vars.$color-primary; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+  &:focus-visible { @include vars.focus-ring; }
+}
+
+// The language sentence at the top of the session page, above the Line-up / Audio tabs (owner, 2026-12-08). It used to
+// sit inside `.lineup-category`, where these rules were written; scoped there they no longer reach it, so they live
+// with the box it is drawn in (`SessionSentence`). Its look is unchanged.
+.session-sentence {
   .config-section { margin: 0; padding: 0; border: none; }
   .language-pair-row {
     gap: 8px;
-    .language-select-group label { margin-bottom: 4px; font-size: 12px; color: vars.$text-tertiary; }
+    .language-select-group label { margin-bottom: 4px; font-size: 13px; color: vars.$text-tertiary; }
     // The chosen language sits in the middle of the box: padding gives the height, not a fixed one.
-    .language-select { height: auto; min-height: 30px; padding: 5px 26px 5px 8px; line-height: 18px; font-size: 12.5px; border-radius: 6px; }
+    .language-select { height: auto; min-height: 30px; padding: 5px 26px 5px 8px; line-height: 18px; font-size: 13px; border-radius: 6px; }
     .language-swap-btn { padding: 6px; border: none; }
     // Both: the other side's leg is a second row like the first (owner, 2026-11-18).
     & + .language-pair-row { margin-top: 8px; }
   }
   // Both's second line; its hear-or-read half is a choice inline with it.
-  .language-mirror-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11.5px; color: vars.$text-muted; }
+  .language-mirror-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: vars.$text-muted; }
   // The sentence's "hear / read" words as choices (owner, 2026-11-18, design 1): a word, not a field — the label's
   // size and colour, a dashed underline and a small chevron (drawn in the text's own colour) to show it can be changed.
   // The word's sentence around its choice (owner, 2026-11-19: only the verb is the choice). Its spaces are the
@@ -177,7 +220,7 @@
   // colour, only the verb marked as the choice (its dashed line and chevron).
   .language-receive-label {
     display: inline-flex; align-items: baseline; margin-bottom: 4px; white-space: pre;
-    font-size: 12px; line-height: 18px; color: vars.$text-tertiary;
+    font-size: 13px; line-height: 18px; color: vars.$text-tertiary;
   }
   .language-receive {
     appearance: none;
@@ -205,16 +248,21 @@
       &::picker-icon { display: none; }
     }
   }
-  // Why a word cannot be changed now, and the way to the audio settings.
-  .language-receive-reason {
-    display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 4px 0 0;
-    font-size: 11.5px; color: vars.$text-muted;
-  }
-  .language-receive-reason__link {
-    padding: 0; border: none; background: none; font: inherit; color: vars.$color-primary; cursor: pointer;
-    text-decoration: underline; text-underline-offset: 2px;
-    &:focus-visible { @include vars.focus-ring; }
-  }
+}
+
+// Session and audio, as the mock draws them (v18): the pair, the speech mode and its summary box, then one
+// card per stage — its name and state on one line, the choice under it; the stages one provider serves over one
+// connection outlined together. The provider's own options stay folded under the cards.
+.lineup-category {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  // Its rows answer to its own width: in the extension's panel or a narrow window they stack (owner, 2026-12-09).
+  container: lineup / inline-size;
+  // The tab draws its own `.config-section` blocks (Speech Mode, the line-up cards); the base style would give them a
+  // bottom border and extra space, so today's sections keep their look here (owner, 2026-12-08). The sentence above
+  // the tabs resets its own in `.session-sentence`.
+  .config-section { margin: 0; padding: 0; border: none; }
   // The mock's box under the modes (`.uses`): what the mode does, one row each — the label on the left, the value on
   // the right. Under Auto the value is the provider's summary, which opens its tuning.
   .turn-mode-box {
@@ -231,7 +279,7 @@
     gap: 8px;
     min-height: 24px;
     margin: 0;
-    font-size: 12.5px;
+    font-size: 12px;
     color: vars.$text-secondary;
     .setting-label { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   }
@@ -272,7 +320,7 @@
     .turn-mode-box__value { margin-left: 0; text-align: left; min-width: 0; line-height: 1.45; align-self: baseline; }
     .turn-mode-box__key { align-self: center; flex-wrap: wrap; }
   }
-  .turn-detection-link { font-size: 12.5px; }
+  .turn-detection-link { font-size: 12px; }
 }
 
 .lineup-stage {
@@ -287,13 +335,21 @@
   background: vars.$bg-page;
   &.is-joint { border-color: vars.$color-primary; }
 
-  &__head { display: flex; align-items: center; gap: 8px; }
+  // A stage as one of the General page's rows (owner, 2026-12-09): its name and state on the left, then the service on
+  // the right in the control column. The name is a row's name (13px, not bold); its state follows it.
+  &__row { display: flex; align-items: center; gap: 12px; min-height: 30px; }
+  &__head { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; }
+  &__row > .provider-select { flex: none; width: $lineup-control; }
+  @container lineup (max-width: #{$lineup-rows-min}) {
+    &__row { flex-direction: column; align-items: stretch; gap: 6px; }
+    &__row > .provider-select { width: 100%; }
+  }
   // A card holding several bound stages: a part per stage (its name and state, its own options), split by a thin line.
   &__part { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid vars.$border-subtle; }
-  &__name { font-size: 13px; font-weight: vars.$weight-semibold; color: vars.$text-primary; }
-  &__state { margin-left: auto; white-space: nowrap; font-style: normal; font-size: 11.5px; color: vars.$color-warning; &.is-ready { color: vars.$color-primary; } &.is-unused { color: vars.$text-muted; } }
+  &__name { font-size: 13px; color: vars.$text-primary; }
+  &__state { white-space: nowrap; font-style: normal; font-size: 12px; color: vars.$color-warning; &.is-ready { color: vars.$color-primary; } &.is-unused { color: vars.$text-muted; } }
   // Speech not used this time (owner, 2026-11-18): why, readable — the choice above it stays as it was.
-  &__unused { margin: 6px 0 0; font-size: 11.5px; color: vars.$text-muted; span + span { margin-inline-start: 0.25em; } }
+  &__unused { margin: 6px 0 0; font-size: 12px; color: vars.$text-muted; span + span { margin-inline-start: 0.25em; } }
   // A key it lacks or that does not work (B-11): the state is the way to the key.
   &__state--link {
     padding: 0; border: none; background: none; font-family: inherit; cursor: pointer;
@@ -307,7 +363,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 11.5px;
+    font-size: 12px;
   }
   &__joint { color: vars.$color-primary; }
   // News about a choice just made (speech followed the text side): said in the secondary text colour, so that it is
@@ -316,11 +372,59 @@
   &__refusal { color: vars.$color-warning; }
 }
 
+// The WASM/WebGPU engine no longer updated (owner, 2026-12-09): one notice at the top of the line-up, drawn as the cards
+// are, its words then the one button that moves the stages to the native engine.
+.lineup-local-engine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 8px 0 0;
+  padding: 10px;
+  border: 1px solid vars.$border-subtle;
+  border-radius: 8px;
+  background: vars.$bg-page;
+  &__text { flex: 1 1 240px; margin: 0; font-size: 12px; line-height: 1.5; color: vars.$text-secondary; }
+  &__switch {
+    flex: none;
+    height: 28px;
+    padding: 0 11px;
+    border: 1px solid vars.$color-primary-fill;
+    border-radius: 6px;
+    background: vars.$color-primary-fill;
+    color: vars.$color-on-primary;
+    font-size: 12px;
+    cursor: pointer;
+    &:hover:not(:disabled) { background: vars.$color-primary-fill-hover; }
+    &:disabled { opacity: 0.5; cursor: default; }
+    &:focus-visible { @include vars.focus-ring; }
+  }
+}
+
+// The service chosen for a stage, drawn as the page's other dropdowns (owner, 2026-12-09): 30px, the 6px corner, the
+// subtle border, 13px, its icon at the navigation's size. The open list keeps its icons and descriptions: it is for choosing.
+.settings-page .lineup-stage .provider-select {
+  min-height: 30px;
+  padding: 5px 10px;
+  line-height: 18px;
+  border-radius: 6px;
+  border-color: vars.$border-subtle;
+  selectedcontent { gap: 8px; }
+  selectedcontent .provider-select__icon :is(svg, img) { width: $nav-icon; height: $nav-icon; }
+  selectedcontent .provider-select__name { font-size: 13px; font-weight: vars.$weight-normal; }
+}
+
 // What an option lacks: why it cannot be combined (blocked), or what it needs before a session starts on it.
 .provider-blocked,
 .provider-needs {
   font-style: normal;
   font-size: 11px;
+  color: vars.$text-muted;
+}
+
+// The list's last line (owner, 2026-12-08): no choice, muted like the descriptions.
+.provider-select__more {
+  font-size: vars.$font-caption;
   color: vars.$text-muted;
 }
 
@@ -389,6 +493,8 @@
     display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: vars.$text-muted;
     &.is-ok { color: vars.$color-primary; }
   }
+  // The WASM/WebGPU engine no longer updated (owner, 2026-12-09): a line of its own under its state.
+  &__retiring { font-size: 12px; color: vars.$text-secondary; }
   &__guide {
     display: inline-flex; align-items: center; gap: 3px; color: vars.$text-secondary; text-decoration: none;
     &:hover { color: vars.$color-primary; text-decoration: underline; }
@@ -401,6 +507,7 @@
   &__toggle {
     flex: none;
     padding: 5px 12px;
+    font-size: 12px;
     border: 1px solid vars.$border-subtle;
     border-radius: vars.$radius-md;
     background: vars.$bg-control;
@@ -413,6 +520,8 @@
 
 // The audio page's mode switch, above the microphone: the same room under it as between the page's sections.
 .audio-mode-switch { margin-bottom: vars.$space-4; }
+// The other-side choice under it (owner, 2026-12-08): the same room below it, so the sentence does not sit against the tiles.
+.session-other-side { margin-bottom: vars.$space-4; }
 
 // A compact segmented choice (the mock's `.seg`): a few options side by side, the chosen one filled.
 .settings-seg {
@@ -438,16 +547,74 @@
   }
 }
 
-// Display: the surface switch, a preview that stays in view, then the surface's rows.
+// The settings page in its wide form. The narrow form (the extension, windows under 768px) and the history list, which
+// shares the page's classes, keep the rules above.
+.settings-page--wide:not(.history-list) {
+  .settings-page__content {
+    // Room for the scrollbar either way, so the centred column does not shift when a category starts to scroll.
+    scrollbar-gutter: stable;
+    // The column, centred, its padding outside it.
+    header { max-width: $settings-column + 2 * 28px; margin-inline: auto; }
+  }
+  .settings-page__body { max-width: $settings-column + 2 * 28px; margin-inline: auto; }
+  // Each group of such settings in a box, drawn as the speech card and the models' lists are. The box's edge closes the
+  // list, so a list's own first rule (Display) or last (General, History) goes.
+  .general-list,
+  .display-category__rows {
+    padding: 0 12px;
+    border: 1px solid vars.$border-subtle;
+    border-radius: 8px;
+    background: vars.$bg-surface;
+  }
+  .general-list > :last-child { border-bottom: none; }
+  .display-category__rows > :first-child { border-top: none; }
+  // In a box, a row's jump locator keeps to the row's height: the first and last rows sit on the box's edge, and the
+  // locator's usual 6px around them would spill over it.
+  .general-list > .general-row.highlight::after { inset: 2px -6px; }
+}
+
+// A colour, slider or switch row of the Display page: Detailed and Compact's, or the Focus view's colour rows.
+@mixin display-page-field {
+  > label { margin: 0; font-size: inherit; color: inherit; }
+  .palette {
+    gap: 7px; justify-content: flex-end; align-items: center;
+    .swatch { width: 22px; height: 22px; }
+    // The first chip in words (the mock's `.swt.auto`): "Follow theme", or caption mode's "Default".
+    .swatch.pill {
+      width: auto; padding: 0 9px; border-radius: 11px; outline: none;
+      border: 1px solid vars.$border-subtle; background: vars.$bg-control; color: vars.$text-secondary; font-size: 12px; line-height: 20px;
+      &.selected { border-color: vars.$border-subtle; box-shadow: 0 0 0 2px vars.$bg-base, 0 0 0 4px vars.$color-primary; }
+      &:focus-visible { outline: 2px solid vars.$color-primary; outline-offset: 2px; }
+    }
+    .swatch.selected:not(.pill) { box-shadow: 0 0 0 2px vars.$bg-base, 0 0 0 4px vars.$color-primary; border-color: transparent; }
+  }
+  // The free-choice picker opens under its row, the row's full width.
+  > :not(label):not(.palette):not(.range):not(.toggle-switch-component) { flex-basis: 100%; }
+  .range {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: vars.$text-muted;
+    input { width: 110px; accent-color: vars.$color-primary; }
+    output { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+  }
+  // A switch row reads label first, switch last, like every other row.
+  .toggle-switch-component { flex: 1; }
+  .toggle-switch-label { flex: 1; flex-direction: row-reverse; justify-content: space-between; }
+  .toggle-label-text, .toggle-label-text.active { color: vars.$text-secondary; font-size: inherit; font-weight: inherit; }
+}
+
+// Display: the surface switch and the view, a preview that stays in view, then the view's rows.
 .display-category {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  // The surface on the left, the view on the right.
+  &__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   &__surfaces { align-self: flex-start; }
+  &__note { margin: 0; font-size: 12px; color: vars.$text-muted; }
   &__rows { display: flex; flex-direction: column; }
   // One row: the label on the left, its control on the right, a hairline between rows (the mock's `.drow`).
   &__row,
-  .display-settings-popover--page > .field {
+  .display-settings-popover--page > .field,
+  .display-settings-popover--page > .focus-colour-rows > .field {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -456,7 +623,7 @@
     margin: 0;
     padding: 7px 0;
     border-top: 1px solid vars.$border-subtle;
-    font-size: 12.5px;
+    font-size: 13px;
     color: vars.$text-secondary;
   }
   &__size {
@@ -490,32 +657,8 @@
     border-radius: 0;
     background: none;
     box-shadow: none;
-    > .field {
-      > label { margin: 0; font-size: inherit; color: inherit; }
-      .palette {
-        gap: 7px; justify-content: flex-end; align-items: center;
-        .swatch { width: 22px; height: 22px; }
-        // The first chip in words (the mock's `.swt.auto`): "Follow theme", or caption mode's "Default".
-        .swatch.pill {
-          width: auto; padding: 0 9px; border-radius: 11px; outline: none;
-          border: 1px solid vars.$border-subtle; background: vars.$bg-control; color: vars.$text-secondary; font-size: 11.5px; line-height: 20px;
-          &.selected { border-color: vars.$border-subtle; box-shadow: 0 0 0 2px vars.$bg-base, 0 0 0 4px vars.$color-primary; }
-          &:focus-visible { outline: 2px solid vars.$color-primary; outline-offset: 2px; }
-        }
-        .swatch.selected:not(.pill) { box-shadow: 0 0 0 2px vars.$bg-base, 0 0 0 4px vars.$color-primary; border-color: transparent; }
-      }
-      // The free-choice picker opens under its row, the row's full width.
-      > :not(label):not(.palette):not(.range):not(.toggle-switch-component) { flex-basis: 100%; }
-      .range {
-        display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: vars.$text-muted;
-        input { width: 110px; accent-color: vars.$color-primary; }
-        output { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
-      }
-      // A switch row reads label first, switch last, like every other row.
-      .toggle-switch-component { flex: 1; }
-      .toggle-switch-label { flex: 1; flex-direction: row-reverse; justify-content: space-between; }
-      .toggle-label-text, .toggle-label-text.active { color: vars.$text-secondary; font-size: inherit; font-weight: inherit; }
-    }
+    > .field { @include display-page-field; }
+    > .focus-colour-rows > .field { @include display-page-field; }
     > .readings-field { .readings-download { flex-basis: 100%; } }
   }
 }
@@ -537,7 +680,7 @@
   // Held to the bottom, as the conversation keeps its newest line in view: rows taller than the box (readings, a
   // large size) lose the oldest at the top, never the newest at the bottom.
   &__rows { padding: 8px 14px; max-height: 240px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
-  &__empty { padding: 18px 0; color: vars.$text-muted; font-size: 12.5px; text-align: center; }
+  &__empty { padding: 18px 0; color: vars.$text-muted; font-size: 12px; text-align: center; }
   rt { font-size: 0.5em; }
   // Caption mode floats over another window.
   &--subtitle {
@@ -548,6 +691,8 @@
   &--subtitle &__surface { border-radius: 8px; overflow: hidden; }
   &--subtitle &__rows { padding: 8px 16px; }
   .subtitle-stream { flex: none; }
+  // The Focus view's blocks, spaced as caption mode's stack spaces them.
+  .display-preview__rows.focus-display { gap: 8px; }
   .subtitle-stream__item--lit { background-color: var(--subtitle-highlight-overlay); }
 }
 
@@ -570,7 +715,7 @@
     margin: 20px 0 8px;
     font-size: 14px;
     font-weight: vars.$weight-semibold;
-    small { font-size: 11.5px; font-weight: vars.$weight-normal; color: vars.$text-muted; }
+    small { font-size: 12px; font-weight: vars.$weight-normal; color: vars.$text-muted; }
     .section-refresh-button { align-self: center; }
   }
   .microphone-section > .settings-subhead:first-child { margin-top: 4px; }
@@ -578,7 +723,7 @@
     display: grid;
     gap: 4px;
     margin: 8px 0;
-    &__label { font-size: 12px; color: vars.$text-tertiary; }
+    &__label { font-size: 13px; color: vars.$text-tertiary; }
     .settings-seg { justify-self: start; }
   }
   .settings-field .select-dropdown,
@@ -591,7 +736,7 @@
     border-radius: 6px;
     border: 1px solid vars.$border-subtle;
     background-color: vars.$bg-control;
-    font-size: 12.5px;
+    font-size: 13px;
     // One line, cut short: a long device name never makes the select taller, and its chevron stays.
     // One line, cut short; the chevron keeps its place at the right edge whatever the value's length
     // (classic selects draw it in the right padding, base-select's own chevron is pinned there).
@@ -613,7 +758,7 @@
     justify-content: space-between;
     gap: 12px;
     margin: 8px 0;
-    &__text { font-size: 12.5px; color: vars.$text-secondary; }
+    &__text { font-size: 13px; color: vars.$text-secondary; }
     .toggle-switch-component { margin: 0; }
   }
 
@@ -640,8 +785,8 @@
     padding: 9px 0;
     & + & { border-top: 1px solid vars.$border-subtle; }
     .setting-row__label { font-size: 13px; color: vars.$text-primary; }
-    .setting-row__desc { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.5; color: vars.$text-muted; }
-    .setting-row__voice { margin-top: 2px; font-size: 11.5px; }
+    .setting-row__desc { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: vars.$text-muted; }
+    .setting-row__voice { margin-top: 2px; font-size: 12px; }
     .setting-row__control {
       min-width: 0;
       margin: 0;
@@ -721,9 +866,9 @@
     }
     &.setting-row--greyed .setting-row__desc { opacity: 0.7; }
   }
-  .speech-card .setting-row__text .setting-description { margin: 4px 0 0; font-size: 11.5px; }
+  .speech-card .setting-row__text .setting-description { margin: 4px 0 0; font-size: 12px; }
   .speech-card > .setting-row__reason,
-  .speech-card > .ears-hint { margin: 4px 0 8px; font-size: 11.5px; }
+  .speech-card > .ears-hint { margin: 4px 0 8px; font-size: 12px; }
 }
 
 // Local models and storage, as the mock draws it (v18): a summary line with its two links, then each group under a
@@ -737,7 +882,7 @@
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
-    font-size: 12.5px;
+    font-size: 12px;
     color: vars.$text-secondary;
   }
   &__links { display: inline-flex; gap: 12px; }
@@ -746,7 +891,7 @@
     border: none;
     background: none;
     color: vars.$color-primary;
-    font-size: 12.5px;
+    font-size: 12px;
     text-decoration: underline;
     text-underline-offset: 2px;
     cursor: pointer;
@@ -763,11 +908,11 @@
     border: 1px solid vars.$border-subtle;
     border-radius: 8px;
     background: vars.$bg-surface;
-    font-size: 12.5px;
+    font-size: 12px;
     color: vars.$text-secondary;
   }
   &__confirm { margin-top: 8px; }
-  &__import { margin-top: 8px; height: 30px; font-size: 12.5px; }
+  &__import { margin-top: 8px; height: 30px; font-size: 12px; }
 }
 
 // The two engines' libraries, one at a time (#578): each tab says what its library holds, so the other one stays in sight.
@@ -793,13 +938,18 @@
     &--on { border-bottom-color: vars.$color-primary; color: vars.$text-primary; }
   }
   &__name { font-size: 13px; font-weight: vars.$weight-semibold; }
-  &__meta { font-size: 11.5px; color: vars.$text-muted; }
+  &__meta { font-size: 12px; color: vars.$text-muted; }
 }
+
+// The session page's two tabs sit between the sentence and their panel: room under them, as the Models page leaves.
+.session-tabs { margin-bottom: 16px; }
 
 .models-group {
   margin-top: 20px;
   &__title { margin: 0; font-size: 14px; font-weight: vars.$weight-semibold; }
   &__hint { margin: 4px 0 8px; font-size: 12px; color: vars.$text-muted; }
+  // The WASM/WebGPU engine no longer updated (owner, 2026-12-09): a line of its own at the end of its hint.
+  &__retiring { display: block; margin-top: 2px; color: vars.$text-secondary; }
   &__list {
     padding: 0 12px;
     border: 1px solid vars.$border-subtle;
@@ -846,7 +996,7 @@
     flex-wrap: wrap;
     gap: 2px 10px;
     margin-top: 2px;
-    font-size: 11.5px;
+    font-size: 12px;
     color: vars.$text-muted;
   }
   &__actions { flex: none; display: flex; gap: 6px; }
@@ -879,10 +1029,10 @@
     padding: 8px 10px;
     border-radius: 6px;
     background: vars.$bg-elevated;
-    font-size: 12.5px;
+    font-size: 12px;
     p { margin: 0; flex-basis: 100%; }
   }
-  &__note { color: vars.$text-muted; font-size: 11.5px; }
+  &__note { color: vars.$text-muted; font-size: 12px; }
 }
 
 // The session models' three small groups (owner 2026-11-15): a caption per stage, what is on disk and the
@@ -891,7 +1041,7 @@
   padding: 4px 0 2px;
   & + & { border-top: 1px solid vars.$border-subtle; }
   &__title { margin: 8px 0 0; font-size: 12px; font-weight: vars.$weight-semibold; color: vars.$text-tertiary; }
-  &__caption { margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed vars.$border-subtle; font-size: 11.5px; color: vars.$text-muted; }
+  &__caption { margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed vars.$border-subtle; font-size: 12px; color: vars.$text-muted; }
   .models-group__fold { border-top: none; }
   .models-stage__shown + .models-group__fold { border-top: 1px solid vars.$border-subtle; }
   // Where an engine slot's "Browse library…" lands (B-20): the sections' jump locator, on that stage's group.
@@ -901,7 +1051,7 @@
   .models-card > .model-row__confirm { margin-top: 6px; }
 }
 
-// General, as mock v19 draws it: two groups of plain rows, thin lines between, no cards; two quiet links last.
+// General: two groups of rows with thin lines between (in a box on the wide page, above); two quiet links last.
 .general-category {
   .settings-subhead:first-child { margin-top: 4px; }
 }
@@ -914,16 +1064,16 @@
   border-bottom: 1px solid vars.$border-subtle;
   &__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   &__name { font-size: 13px; color: vars.$text-primary; }
-  &__line { margin-top: 2px; font-size: 11.5px; line-height: 1.5; color: vars.$text-muted; }
+  &__line { margin-top: 2px; font-size: 12px; line-height: 1.5; color: vars.$text-muted; }
   &__control { flex: none; display: inline-flex; align-items: center; gap: 8px; .toggle-switch-component { margin: 0; } }
-  &__select { width: 200px; height: 30px; padding: 0 8px; font-size: 12.5px; border-radius: 6px; }
-  &__value { font-size: 12.5px; color: vars.$text-tertiary; font-variant-numeric: tabular-nums; }
+  &__select { width: 200px; height: 30px; padding: 0 8px; font-size: 13px; border-radius: 6px; }
+  &__value { font-size: 12px; color: vars.$text-tertiary; font-variant-numeric: tabular-nums; }
 }
 // History and notes: the folder's path may be long; the line under the folder row.
 .history-category {
   &__dir { overflow-wrap: anywhere; }
-  &__hint { margin: 0; padding: 9px 0; border-bottom: 1px solid vars.$border-subtle; font-size: 11.5px; line-height: 1.5; color: vars.$text-muted; }
-  &__model { width: 200px; height: 30px; font-size: 12.5px; }
+  &__hint { margin: 0; padding: 9px 0; border-bottom: 1px solid vars.$border-subtle; font-size: 12px; line-height: 1.5; color: vars.$text-muted; }
+  &__model { width: 200px; height: 30px; font-size: 13px; }
   // The model list, and under it the name typed by hand when "Other" is chosen.
   &__model-pick { display: flex; flex-direction: column; gap: 6px; }
 }
@@ -933,13 +1083,14 @@
   align-items: baseline;
   gap: 4px 12px;
   margin: 18px 0 0;
-  font-size: 12.5px;
+  font-size: 12px;
   color: vars.$text-muted;
 }
 
 // The page's dropdowns as the design review set them from the mock (2026-11-15): closed, a compact 30px box with a 6px corner,
-// a thin border and 12.5px text in the middle; open, the same scale — 30px rows of 12.5px text lined up with the
-// box's, the app's pale selected background and small green check kept. The rich provider select is its own kind.
+// a thin border and the value's 13px text in the middle (owner, 2026-12-09: was 12.5px); open, the same scale — 30px rows
+// of that text lined up with the box's, the app's pale selected background and small green check kept. The rich provider
+// select is its own kind.
 .settings-page {
   .select-dropdown:not(.provider-select),
   .language-select {
@@ -949,38 +1100,102 @@
     line-height: 18px;
     border-radius: 6px;
     border-color: vars.$border-subtle;
-    font-size: 12.5px;
+    font-size: 13px;
   }
   @supports (appearance: base-select) {
     .select-dropdown:not(.provider-select),
     .language-select {
       &::picker(select) { padding: 4px; }
       // The pinned-languages separator stays the thin rule Settings.scss draws, not a 30px row (owner, 2026-11-18).
-      option:not([value='__pin-separator__']) { min-height: 30px; padding: 0 8px; font-size: 12.5px; }
+      option:not([value='__pin-separator__']) { min-height: 30px; padding: 0 8px; font-size: 13px; }
     }
   }
 }
 
-// Each stage card's options (mock v19): the fold under the choice, the options under a hairline when open; a setting
-// acting on several stages says which under it; a later card points back to the first.
+// Each stage card's options (mock v19): the fold under the choice; open, the options in a box of rows as on the General
+// page (owner, 2026-12-09). A setting's name on the left, what it acts on or a line about it under the name, its control
+// on the right in the control column; a setting made of several (the tuning, a model's settings) has its name as a small
+// heading over them. The providers draw these settings for other places too, so only this box lays them out so.
 .lineup-stage__options { margin-top: 2px; }
 .lineup-stage__options-body {
-  margin-top: 6px;
-  padding-top: 8px;
-  border-top: 1px solid vars.$border-subtle;
-  .config-section, .settings-section { margin: 0 0 8px; padding: 0; border: none; }
-}
-.lineup-stage__pointer { margin: 4px 0 0; font-size: 11.5px; color: vars.$text-muted; }
-.stage-part { display: flex; flex-direction: column; }
-.stage-part__acts { margin: -4px 0 8px; font-size: 11px; color: vars.$text-muted; }
+  margin-top: 4px;
+  padding: 0 12px;
+  border: 1px solid vars.$border-subtle;
+  border-radius: 8px;
+  background: vars.$bg-surface;
+  font-size: 13px;
+  // Every row draws the line above it; the first one's lies on the box's own top border.
+  > :first-child { margin-top: -1px; }
+  .config-section, .settings-section, .turn-detection-tuning-block { margin: 0; padding: 0; border: none; }
+  textarea { font-size: 13px; }
 
-// The providers' own settings inside a stage card, at the page's compact scale: small headings, compact choices.
-.lineup-stage__options-body {
-  font-size: 12.5px;
-  h2, h3 { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px; font-size: 13px; font-weight: vars.$weight-semibold; }
-  .setting-item { margin: 0 0 8px; }
-  .setting-label { font-size: 12.5px; }
-  textarea { font-size: 12.5px; }
+  // The rows: a section of the provider's (its title and the control under it), a part acting on several stages (the
+  // section and, under its name, what it acts on), a labelled setting, a voice per direction, and the lines between them.
+  .settings-section, .stage-part { @include lineup-rows; }
+  .stage-part > .settings-section { display: contents; }
+  .settings-section, .stage-part, .setting-item:has(> .setting-label),
+  .edge-voices__hint, .edge-voices__row, .local-voices__hint, .local-voices__row, .lineup-stage__pointer,
+  .engine-surface { border-top: 1px solid vars.$border-subtle; }
+  .stage-part > .settings-section, .settings-section > .setting-item:first-child { border-top: none; }
+
+  // A section's title: a small heading over its settings; followed straight by its control, the setting's own name.
+  .settings-section > h2 {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 6px;
+    margin: 0; padding: 12px 0 2px;
+    font-size: 12px; font-weight: vars.$weight-normal; color: vars.$text-muted;
+  }
+  // (The control first in its item: an item that starts with its own label is a row of its own, not this title's control.)
+  .settings-section > h2:has(+ .setting-item > :is(select, input, .turn-detection-options, .toggle-switch-component, .voice-picker, .model-selection-container):first-child) {
+    grid-column: 1;
+    padding: 9px 0;
+    font-size: 13px; color: vars.$text-primary;
+  }
+  .settings-section > h2 + .setting-item:has(> :is(select, input, .turn-detection-options, .toggle-switch-component, .voice-picker, .model-selection-container):first-child) {
+    grid-column: 2;
+  }
+  h3 { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px; font-size: 13px; font-weight: vars.$weight-semibold; }
+  .setting-item { margin: 0; }
+  .stage-part__acts { grid-column: 1; margin: 0; padding-bottom: 9px; font-size: 12px; color: vars.$text-muted; }
+  // Under a setting that is only its name and its control, the line sits close under the name, as a description does.
+  .stage-part > .settings-section:not(:has(> :nth-child(3))) + .stage-part__acts { margin-top: -8px; }
+
+  // A labelled setting: its name (and a slider's value) on the left, a line about it under the name, the control right.
+  .setting-item:has(> .setting-label) {
+    @include lineup-rows;
+    padding: 9px 0;
+    > .setting-label {
+      grid-column: 1; grid-row: 1;
+      display: flex; align-items: center; justify-content: flex-start; gap: 6px; margin: 0;
+      font-size: 13px; font-weight: vars.$weight-normal; color: vars.$text-primary;
+      span { font-weight: vars.$weight-normal; }
+      .setting-value { margin-left: auto; font-size: 12px; color: vars.$text-tertiary; }
+    }
+    // Lines about it: under its name; a provider's longer notice takes the whole row under it.
+    > :is(.setting-description, .turn-detection__limit-note, .voice-selected-description) {
+      grid-column: 1; grid-row: 2; margin: 2px 0 0; font-size: 12px; color: vars.$text-muted;
+    }
+    > .volcengine-info-notice { grid-column: 1 / -1; grid-row: auto; margin: 8px 0 0; }
+    > :not(.setting-label, .setting-description, .turn-detection__limit-note, .voice-selected-description, .volcengine-info-notice) {
+      grid-column: 2; grid-row: 1 / span 2; margin: 0;
+    }
+  }
+  // The local engine's slots (its models per speaking direction): the slot's name left, its model in the control column.
+  .engine-slot { gap: 12px; margin: 0; padding: 4px 0; }
+  .engine-slot__label { flex: 1 1 auto; color: vars.$text-primary; }
+  .engine-slot__control { flex: 0 0 $lineup-control; }
+  @container lineup (max-width: #{$lineup-rows-min}) { .engine-slot__control { flex: 1 1 auto; } }
+  .text-input { box-sizing: border-box; height: 30px; padding: 5px 10px; border-radius: 6px; font-size: 13px; }
+
+  // A choice of two or three, and a switch, sit at the row's right edge as on the General page; a dropdown, a field and
+  // a slider fill the column.
+  .setting-item:not(:has(> .setting-label)):has(> .turn-detection-options, > .toggle-switch-component) { display: flex; justify-content: flex-end; }
+  .setting-item:has(> .setting-label) > :is(.turn-detection-options, .toggle-switch-component) { justify-self: end; }
+  .toggle-switch-component:not(.setting-row__switch) { margin: 0; }
+  // A provider's own two-line row (its name and switch, a line under them): a row as the others.
+  .setting-row { margin: 0; padding: 9px 0; border-top: 1px solid vars.$border-subtle; }
+  .setting-row__label { font-size: 13px; color: vars.$text-primary; }
+  .settings-section > .setting-row:first-child { border-top: none; }
   // Also under `.settings-section .setting-item`, where Settings.scss's full-width rule is more specific: it padded a
   // 24px button by 6px top and bottom, which pushed the label to its bottom (owner, 2026-11-17).
   .turn-detection-options, .settings-section .setting-item .turn-detection-options {
@@ -1000,17 +1215,31 @@
       &.active { background: vars.$color-primary-fill; color: vars.$color-on-primary; }
     }
   }
+  .lineup-stage__pointer { margin: 0; padding: 9px 0; }
+  .engine-surface { padding: 9px 0; }
+
+  // Narrow, a switch or a short choice stays beside its name; only dropdowns, fields and sliders go under it.
+  @container lineup (max-width: #{$lineup-rows-min}) {
+    .settings-section:has(> h2 + .setting-item > :is(.toggle-switch-component, .turn-detection-options):first-child),
+    .stage-part:has(> .settings-section > h2 + .setting-item > :is(.toggle-switch-component, .turn-detection-options):first-child),
+    .setting-item:has(> .setting-label):has(> .toggle-switch-component, > .turn-detection-options) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
 }
+.lineup-stage__pointer { margin: 4px 0 0; font-size: 12px; color: vars.$text-muted; }
 
 // Edge's voices in the speech card (mock v18 ②): a quiet line about them, then per speaking direction its name over
 // the voice and its preview key.
 .edge-voices {
   display: grid;
-  gap: 8px;
-  margin: 0 0 8px;
-  &__hint { margin: 0; font-size: 12px; line-height: 1.6; color: vars.$text-tertiary; }
-  &__row { display: grid; gap: 4px; }
-  &__row > label { font-size: 12px; color: vars.$text-tertiary; }
+  margin: 0;
+  &__hint { margin: 0; padding: 9px 0; font-size: 12px; line-height: 1.6; color: vars.$text-tertiary; }
+  // A direction's voice as a row (owner, 2026-12-09): its name on the left, the voice and its preview key on the right.
+  &__row { @include lineup-rows; padding: 9px 0; }
+  &__row > label { grid-column: 1; font-size: 13px; color: vars.$text-primary; }
+  &__row > &__pick { grid-column: 2; }
   &__pick {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1024,13 +1253,13 @@
 // name over its voices; Supertonic's notes under them.
 .local-voices {
   display: grid;
-  gap: 8px;
-  margin: 8px 0;
-  &__hint { margin: 0; font-size: 12px; line-height: 1.6; color: vars.$text-tertiary; }
-  &__row { display: grid; gap: 4px; }
-  &__label { font-size: 12px; color: vars.$text-tertiary; }
-  &__row .setting-item { margin: 0; }
-  &__note { margin: 0; font-size: 11.5px; line-height: 1.5; color: vars.$text-muted; }
+  margin: 0;
+  &__hint { margin: 0; padding: 9px 0; font-size: 12px; line-height: 1.6; color: vars.$text-tertiary; }
+  // A direction's voices as a row (owner, 2026-12-09), as Edge's.
+  &__row { @include lineup-rows; padding: 9px 0; }
+  &__label { grid-column: 1; font-size: 13px; color: vars.$text-primary; }
+  &__row .setting-item { grid-column: 2; margin: 0; }
+  &__note { margin: 0; padding-bottom: 9px; font-size: 12px; line-height: 1.5; color: vars.$text-muted; }
   &__note--error { color: vars.$color-error; }
 }
 
@@ -1039,38 +1268,113 @@
   background-color: vars.$color-primary-fill;
 }
 
-// Where the sound goes (mock v18, wide windows only): boxes in the secondary text colour, lit lines in the primary
-// colour, dashed and dim while off; a side the mode does not use greyed. Hidden in a narrow window.
+// Where the sound goes (mock v18), in colour scheme C (owner, 2026-12-08): a part that is on is
+// outlined in the primary colour over a faint fill of it; one that is off is grey and dashed with a dimmer name; one
+// that needs fixing is amber. Every name and line label is one soft colour; a reason beside a line stays readable.
+// Green means "configured on", not "running". A side the mode does not use is greyed. Where its place is under 640 px,
+// in the extension and face to face, the switch list stands in for it (SessionFlow).
+// Its names are the settings' 13 px where it has the room (owner, 2026-12-09): drawn in 11.5-unit text on a 720-unit
+// view, the whole drawing is drawn 13 / 11.5 as wide, boxes, lines and switches with its text, so nothing in it moves
+// against anything else. Narrower, it shrinks to its place as before.
+$sound-flow-view: 720px;
+$sound-flow-text: 11.5px;
 .sound-flow {
   margin: 6px 0 12px;
-  svg { display: block; width: 100%; height: auto; max-width: 660px; font-size: 11.5px; color: vars.$text-tertiary; }
-  &__box { color: vars.$text-secondary; }
-  &__leg.is-on { color: vars.$color-primary; }
-  &__leg.is-off { color: vars.$text-disabled; path { stroke-dasharray: 3 4; } }
+  svg { display: block; width: 100%; height: auto; max-width: math.div($sound-flow-view * 13px, $sound-flow-text); font-size: $sound-flow-text; color: vars.$text-tertiary; }
+  &__box {
+    rect { stroke-width: 1.2; }
+    &.is-on {
+      rect { stroke: vars.$color-primary; fill: color-mix(in srgb, vars.$color-primary 10%, transparent); }
+      text { fill: vars.$color-flow-label; }
+    }
+    &.is-off {
+      rect { stroke: vars.$text-disabled; stroke-dasharray: 3 4; fill: none; }
+      text { fill: vars.$text-muted; }
+    }
+    &.is-warn {
+      rect { stroke: vars.$color-needs-fixing; fill: color-mix(in srgb, vars.$color-needs-fixing 10%, transparent); }
+      text { fill: vars.$color-flow-label; }
+    }
+    // A merged box keeps one outline; each stage's part carries its own fill and its own name, a dashed divider
+    // between them.
+    &.is-merged rect { fill: none; }
+    .sound-flow__part-name.is-on { fill: vars.$color-flow-label; }
+    .sound-flow__part-name.is-off { fill: vars.$text-muted; }
+  }
+  &__part {
+    stroke: none;
+    &.is-on { fill: color-mix(in srgb, vars.$color-primary 10%, transparent); }
+    &.is-off { fill: none; }
+  }
+  &__divider { stroke: vars.$text-disabled; stroke-width: 1; stroke-dasharray: 3 3; }
+  // Its size is the drawing's (SoundFlow's WARN), smaller than the names, so the name beside it has room.
+  &__warn { fill: vars.$color-needs-fixing; }
+  &__leg.is-on { color: vars.$color-primary; text { fill: vars.$color-flow-label; } }
+  &__leg.is-off { color: vars.$text-disabled; path { stroke-dasharray: 3 4; } text { fill: vars.$text-muted; } }
+  &__leg text.sound-flow__reason { fill: vars.$color-flow-reason; }
   &__side.is-unused { opacity: 0.3; }
-  figcaption { margin-top: 4px; font-size: 11.5px; color: vars.$text-muted; }
-  // A part that takes you to its setting (B-27): the pointer over its whole box, not only its strokes, and on hover or
-  // keyboard focus the primary colour with its name underlined.
+  figcaption { margin-top: 4px; font-size: 12px; color: vars.$text-muted; }
+  // A name that takes you to its setting (B-27): the pointer anywhere over the name, not only its strokes, and on hover
+  // or keyboard focus that name alone in the primary colour, underlined. The box around it does not change, and each
+  // stage of a merged box is a name of its own (owner, 2026-12-09).
   &__go {
     cursor: pointer;
     pointer-events: bounding-box;
     outline: none;
     &:hover,
     &:focus-visible {
-      color: vars.$color-primary;
-      .sound-flow__box { color: vars.$color-primary; }
-      text { text-decoration: underline; }
+      text, .sound-flow__part-name { fill: vars.$color-primary; text-decoration: underline; }
     }
   }
 }
-.settings-page--narrow .sound-flow { display: none; }
+
+// The switches on the drawing's lines (owner, 2026-12-08): on = primary track with a light knob at the right; off = dark
+// track, grey outline, knob at the left. Dim (the choice kept, not in effect) and locked fade their pill to about 45 %;
+// a locked one draws its lock in place of its knob, on its own row (owner, 2026-12-08). The background rect breaks the
+// line under the pill (not inside a box, where none runs). It stays opaque, so the line stops at a dim switch as at any
+// other and never shows through the pill or its lock (owner, 2026-12-08).
+// Hovering one copy of Translate lights both.
+.sound-flow__switch {
+  cursor: pointer;
+  outline: none;
+  &-bg { fill: vars.$bg-page; stroke: none; }
+  // Inside a filled box no line runs under the pill: nothing painted, only a place for the pointer to land.
+  &-hit { fill: transparent; stroke: none; }
+  &-ring { fill: none; stroke: transparent; stroke-width: 1.5; }
+  &-track { fill: vars.$bg-surface; stroke: vars.$text-disabled; stroke-width: 1; }
+  &-knob { fill: vars.$text-disabled; }
+  &.is-on &-track { fill: vars.$color-primary; stroke: vars.$color-primary; }
+  &.is-on &-knob { fill: vars.$white; }
+  &.is-dim, &.is-locked { cursor: default; }
+  &.is-dim &-pill, &.is-locked &-pill { opacity: 0.45; }
+  &.is-hover &-ring, &:hover &-ring { stroke: vars.$text-muted; }
+  &:focus-visible &-ring { stroke: vars.$focus-ring-color; }
+  // The lock stands for the knob: the on knob's colour when on; off, the muted grey reads better than the off knob's.
+  .sound-flow__lock { stroke: vars.$text-muted; fill: vars.$text-muted; rect { stroke: none; } }
+  &.is-on .sound-flow__lock { stroke: vars.$white; fill: vars.$white; }
+  // A switch's name beside it (the notes box's Live and After), in the names' colour; it dims with its switch.
+  .sound-flow__switch-name { fill: vars.$color-flow-label; }
+}
+
+// The switch list where the drawing does not fit (spec §6.7): four short groups of the app's toggles.
+.session-switch-list {
+  margin: 6px 0 12px;
+  &__group { margin: 0 0 10px; }
+  &__title { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: vars.$text-tertiary; }
+  &__item { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 3px 0; }
+  &__hint { font-size: 12px; color: vars.$text-muted; }
+  &__reason { flex-basis: 100%; margin: 0; font-size: 12px; line-height: 1.5; color: vars.$color-flow-reason; }
+}
 // A row the page went to (B-27: from the drawing above), or the row a link named (an account's row): the sections'
-// jump locator, on that row alone. So too a notes switch in History and notes, and the line-up card holding the
-// transcription (where the feature prompts lead: `liveNotes`, `notesAfterSession`, `lineup-transcription`).
+// jump locator, on that row alone. So too a notes switch in History and notes, the line-up card holding the
+// transcription, and the notice about the engine no longer updated (where the feature prompts lead: `liveNotes`,
+// `notesAfterSession`, `lineup-transcription`, `lineup-local-engine`).
 .settings-page .setting-row.highlight,
 .settings-page .accounts-row.highlight,
 .settings-page .general-row.highlight,
-.settings-page .lineup-stage.highlight { @include vars.jump-hint; }
+.settings-page .lineup-stage.highlight,
+.settings-page .lineup-stage__part.highlight,
+.settings-page .lineup-local-engine.highlight { @include vars.jump-hint; }
 
 // The jump locator's run (vars.jump-hint), for this stylesheet's targets.
 @include vars.jump-hint-keyframes;

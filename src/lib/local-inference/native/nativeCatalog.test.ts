@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { voiceCapability, requiresVoiceClip, resolveNativeTts, resolveNativeTranslation, requiredNativeModels, nativeAsrCards, nativeTranslationCards, nativeTtsCards, supportsLanguage, compatibleNativeAsr, incompatibleNativeAsr, nativeAsrIncompatibleCards, nativeAsrForLanguage, tierLabel, hardwareGated, gpuTierAvailable, formatRtf, formatTps, estimateNativeMemoryByDevice, formatMemMb, actualNativeMemoryByDevice, resolvedTierState, statusReposFor, pinsFromSelections, defaultTtsVoice, curatedBuiltinVoices, infoToCard, frameworkLabel, accelApiLabel, buildBackendTooltipRows, supportsCustomPrompt } from './nativeCatalog';
+import { voiceCapability, requiresVoiceClip, resolveNativeTts, resolveNativeTranslation, requiredNativeModels, nativeAsrCards, nativeTranslationCards, nativeTtsCards, supportsLanguage, compatibleNativeAsr, incompatibleNativeAsr, nativeAsrIncompatibleCards, nativeAsrForLanguage, tierLabel, hardwareGated, gpuTierAvailable, formatRtf, formatTps, estimateNativeMemoryByDevice, formatMemMb, nativeFileBytes, actualNativeMemoryByDevice, resolvedTierState, statusReposFor, pinsFromSelections, defaultTtsVoice, curatedBuiltinVoices, infoToCard, frameworkLabel, accelApiLabel, buildBackendTooltipRows, supportsCustomPrompt } from './nativeCatalog';
 import type { NativeModelInfo, NativeVoiceInfo } from './nativeProtocol';
 
 const V = (name: string, language: string | undefined, curated: boolean, def = false): NativeVoiceInfo =>
@@ -34,14 +34,12 @@ const FIXTURE_ASR: Record<string, NativeModelInfo> = {
 /**
  * Fixture catalog for translation logic tests. Exercises:
  *   - multilingual models (languages includes 'multi') always shown, order-sorted
- *   - pair-specific Opus models shown only when src/tgt match
- *   - canonLang aliases on the pair (passed as-is; infoToCard echoes them)
+ *   - a card that lists its languages, shown only when both sides of the pair are in the list
  */
 const TR_CAT: Record<string, NativeModelInfo> = {
   'qwen2.5-0.5b': M('qwen2.5-0.5b', 'translate', ['multi'], 1, true),
   'qwen3-0.6b': M('qwen3-0.6b', 'translate', ['multi'], 2, true),
-  'opus-mt-zh-en': M('opus-mt-zh-en', 'translate', ['zh', 'en'], 21),
-  'opus-mt-en-zh': M('opus-mt-en-zh', 'translate', ['en', 'zh'], 22),
+  'lfm2-350m-enjp': M('lfm2-350m-enjp', 'translate', ['en', 'ja'], 16),
 };
 
 /**
@@ -57,11 +55,13 @@ const TTS_CAT: Record<string, NativeModelInfo> = {
 };
 
 describe('nativeCatalog', () => {
-  it('nativeTranslationCards: multilingual always, opus only for the matching pair', () => {
-    const zhEn = nativeTranslationCards('zh', 'en', TR_CAT).map((c) => c.selectId);
-    expect(zhEn).toEqual(['qwen2.5-0.5b', 'qwen3-0.6b', 'opus-mt-zh-en']);
-    const enZh = nativeTranslationCards('en', 'zh', TR_CAT).map((c) => c.selectId);
-    expect(enZh).toEqual(['qwen2.5-0.5b', 'qwen3-0.6b', 'opus-mt-en-zh']);
+  it('nativeTranslationCards: a listed card is offered in both directions, only for its languages', () => {
+    const ids = (src: string, tgt: string) => nativeTranslationCards(src, tgt, TR_CAT).map((c) => c.selectId);
+    expect(ids('en', 'ja')).toEqual(['qwen2.5-0.5b', 'qwen3-0.6b', 'lfm2-350m-enjp']);
+    expect(ids('ja', 'en')).toEqual(['qwen2.5-0.5b', 'qwen3-0.6b', 'lfm2-350m-enjp']);
+    // One side in the list is not enough.
+    expect(ids('en', 'zh')).toEqual(['qwen2.5-0.5b', 'qwen3-0.6b']);
+    expect(ids('zh', 'ja')).toEqual(['qwen2.5-0.5b', 'qwen3-0.6b']);
   });
 
   it('resolves translation choices', () => {
@@ -250,6 +250,31 @@ describe('nativeCatalog', () => {
       expect(formatMemMb(8294)).toBe('8.1 GB');
       expect(formatMemMb(120)).toBe('120 MB');
       expect(formatMemMb(1024)).toBe('1.0 GB');
+    });
+  });
+
+  describe('nativeFileBytes', () => {
+    const repo = 'handy-computer/cohere-transcribe-2.0-gguf';
+    const catalog = {
+      'cohere-transcribe-2.0': {
+        id: 'cohere-transcribe-2.0', sizeBytes: 1_404_711_296,
+        variants: [
+          { id: 'q8_0', repo: `${repo}/cohere-q8_0.gguf`, sizeBytes: 2_352_361_856 },
+          { id: 'q4_k_m', repo: `${repo}/cohere-q4_k_m.gguf`, sizeBytes: 1_404_711_296 },
+        ],
+      } as unknown as NativeModelInfo,
+    };
+    const sizes = { 'cohere-transcribe-2.0': 1_404_711_296, 'single': 500_000_000 };
+
+    it('gives the size of the quant the status stands for, not the model default quant', () => {
+      expect(nativeFileBytes('cohere-transcribe-2.0', sizes, catalog, { 'cohere-transcribe-2.0': `${repo}/cohere-q8_0.gguf` })).toBe(2_352_361_856);
+    });
+
+    it("falls back to the model's own size with no status repo, an unlisted repo, or a single-file model", () => {
+      expect(nativeFileBytes('cohere-transcribe-2.0', sizes, catalog, {})).toBe(1_404_711_296);
+      expect(nativeFileBytes('cohere-transcribe-2.0', sizes, catalog, { 'cohere-transcribe-2.0': 'someone/else' })).toBe(1_404_711_296);
+      expect(nativeFileBytes('single', sizes, catalog, {})).toBe(500_000_000);
+      expect(nativeFileBytes('unknown', sizes, catalog, {})).toBe(0);
     });
   });
 
@@ -498,14 +523,14 @@ describe('nativeCatalog', () => {
     expect(voiceCapability({ clones: true } as any).required).toBeUndefined();
   });
 
-  it('nativeTranslationCards: jap alias resolves en→ja Opus-MT card', () => {
-    // Helsinki Opus rows emit "jap" as the target language token; the alias
-    // jap→ja must make the card visible for the en→ja pair.
+  it('nativeTranslationCards: the jap alias still matches ja', () => {
+    // "jap" is an old catalog spelling of Japanese; the alias jap→ja keeps such a card visible for ja.
     const FIXTURE: Record<string, NativeModelInfo> = {
       'qwen2.5-0.5b': M('qwen2.5-0.5b', 'translate', ['multi'], 1, true),
-      'opus-mt-en-jap': M('opus-mt-en-jap', 'translate', ['en', 'jap'], 22),
+      'old-en-jap': M('old-en-jap', 'translate', ['en', 'jap'], 22),
     };
-    expect(nativeTranslationCards('en', 'ja', FIXTURE).map((c) => c.selectId)).toContain('opus-mt-en-jap');
+    expect(nativeTranslationCards('en', 'ja', FIXTURE).map((c) => c.selectId)).toContain('old-en-jap');
+    expect(nativeTranslationCards('ja', 'en', FIXTURE).map((c) => c.selectId)).toContain('old-en-jap');
   });
 
   it('passes variantIds through infoToCard', () => {
@@ -639,6 +664,11 @@ describe('supportsCustomPrompt', () => {
     expect(supportsCustomPrompt('translategemma-4b')).toBe(false);
   });
 
+  it('refuses LFM2 EN↔JA and PLaMo 3 Translate, which are prompted in their own fixed format', () => {
+    expect(supportsCustomPrompt('lfm2-350m-enjp')).toBe(false);
+    for (const id of ['plamo3-translate-0.8b', 'plamo3-translate-2b', 'plamo3-translate-8b']) expect(supportsCustomPrompt(id), id).toBe(false);
+  });
+
   it('allows the Qwen and Hunyuan families, which do honour a system prompt', () => {
     expect(supportsCustomPrompt('qwen2.5-0.5b')).toBe(true);
     expect(supportsCustomPrompt('qwen3-0.6b')).toBe(true);
@@ -646,6 +676,8 @@ describe('supportsCustomPrompt', () => {
     expect(supportsCustomPrompt('hy-mt2-1.8b')).toBe(true);
     expect(supportsCustomPrompt('hy-mt15-7b')).toBe(true);
     expect(supportsCustomPrompt('eurollm-1.7b')).toBe(true);
+    expect(supportsCustomPrompt('hy-mt3-1.8b')).toBe(true);
+    expect(supportsCustomPrompt('index-translate-9b')).toBe(true);
   });
 
   it('allows an unresolved id rather than showing "unsupported" by default', () => {

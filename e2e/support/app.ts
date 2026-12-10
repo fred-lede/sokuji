@@ -34,7 +34,8 @@ const now = () => new Date().toISOString();
 
 /**
  * Every feature prompt as ended, the way the app stores it: the card's batch seen, each prompt dismissed, the saved row
- * shown five times, History visited, the beta dismissed for both platforms. A spec about the prompts seeds without it.
+ * shown five times, History visited, the beta dismissed for both platforms, the engine reminder closed. A spec about the
+ * prompts seeds without it.
  */
 export const PROMPTS_SEEN: Record<string, string> = {
   'prompts.firstSeenVersion': '0.0.0',
@@ -46,6 +47,7 @@ export const PROMPTS_SEEN: Record<string, string> = {
   'prompts.historyTipDismissed': 'true',
   'prompts.betaPlatformsDismissed': '["android","ios"]',
   'prompts.recordHintDismissed': 'true',
+  'prompts.localEngineDismissed': 'true',
 };
 
 /** `prompts: 'new'` leaves the feature prompts as a user who never saw one has them; by default they are all seen. */
@@ -111,6 +113,10 @@ export async function launch(options: {
     throw new Error('build/ and dist-electron/ hold another build, not the E2E build. Run `npm run e2e:build`.');
   }
   const userData = options.userData ?? newUserData();
+  // On Linux the app is drawn on a virtual screen (Chromium's headless display backend): a run shows no window on the
+  // desktop and never takes the keyboard from whoever is using it. SOKUJI_E2E_HEADED=1 shows the windows, to watch a
+  // spec or debug one.
+  const offScreen = process.platform === 'linux' && process.env.SOKUJI_E2E_HEADED !== '1';
   const app = await electron.launch({
     cwd: REPO,
     args: [
@@ -121,6 +127,8 @@ export async function launch(options: {
       '--use-fake-device-for-media-stream',
       '--use-fake-ui-for-media-stream',
       ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+      // The virtual screen's size is set: left to itself it is too small to hold the main window.
+      ...(offScreen ? ['--ozone-platform=headless', '--ozone-override-screen-size=1920,1080'] : []),
     ],
     env: { ...process.env, ...(process.platform === 'linux' && !process.env.DISPLAY ? { DISPLAY: ':1' } : {}), ...options.env },
   });

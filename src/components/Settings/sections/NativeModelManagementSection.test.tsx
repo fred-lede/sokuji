@@ -772,6 +772,52 @@ describe('NativeModelManagementSection — ModelStorageFooter only on the standa
   });
 });
 
+describe('NativeModelManagementSection — the live-text switch', () => {
+  const live = (over: Record<string, unknown> = {}, isSessionActive = false) => {
+    mockStatuses['sense-voice'] = 'ready';
+    mockStatuses['stream-asr'] = 'ready';
+    return render(<NativeModelManagementSection stageFilter="asr" isSessionActive={isSessionActive}
+      settings={{ ...mockSettings, liveText: true, ...over } as any} update={mockUpdate}
+      pair={{ source: 'ja', target: 'en' }} />);
+  };
+  const pick = (modelId: string) => ({ selections: { 'ja→en': { asr: { modelId }, translation: { modelId: '' }, tts: { modelId: '' } } } });
+  const withStreamer = () => {
+    mockCatalogOverride = {
+      ...mockCatalog,
+      'stream-asr': { id: 'stream-asr', name: 'Stream ASR', languages: ['ja'], recommended: false, tiers: [], order: 9, repo: 'stream-asr', kind: 'asr', streaming: true } as NativeModelInfo,
+    };
+  };
+
+  it('shows the live-text switch for an offline recognizer', () => {
+    live(pick('sense-voice'));
+    const sw = screen.getByRole('switch', { name: /Show text while speaking/ });
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText(/Re-runs the recognizer during speech/)).toBeInTheDocument();
+  });
+
+  it('hides it for a streaming recognizer', () => {
+    withStreamer();
+    try {
+      live(pick('stream-asr'));
+      expect(screen.queryByText('Show text while speaking')).toBeNull();
+    } finally { mockCatalogOverride = null; }
+  });
+
+  it('toggling it updates liveText', () => {
+    live(pick('sense-voice'));
+    fireEvent.click(screen.getByRole('switch', { name: /Show text while speaking/ }));
+    expect(mockUpdate).toHaveBeenCalledWith({ liveText: false });
+  });
+
+  it('it is disabled while a session runs', () => {
+    live(pick('sense-voice'), true);
+    const sw = screen.getByRole('switch', { name: /Show text while speaking/ });
+    expect(sw).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(sw);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+});
+
 describe('NativeModelManagementSection — the streaming tag', () => {
   it('marks a streaming model and no other', async () => {
     mockCatalogOverride = {
@@ -977,6 +1023,33 @@ describe('NativeModelManagementSection — a recognition model\'s one quant', ()
       expect(await within(card).findByTestId('variant-resolved-cohere-transcribe-03-2026')).toHaveTextContent(other.toUpperCase());
       fireEvent.click(within(card).getByRole('button', { name: /Delete/i }));
       expect(mockDeleteModel).toHaveBeenCalledWith('cohere-transcribe-03-2026', `handy-computer/cohere-transcribe-03-2026-gguf/cohere-${other}.gguf`);
+    } finally {
+      mockCatalogOverride = null;
+      delete mockStatuses['cohere-transcribe-03-2026'];
+      delete mockSizes['cohere-transcribe-03-2026'];
+    }
+  });
+
+  // The model's own size (`sizes`) is its default quant's; a ready card names the quant on disk, so it must give that
+  // quant's size too, or Q8_0 (2.3 GB) reads "Q8_0 · 1.4 GB", the Q4_K_M size.
+  it("gives the size of the quant on disk once downloaded, not the model's default quant's", async () => {
+    const info = catalogModelFor({ repo: 'handy-computer/cohere-transcribe-03-2026-gguf' })!;
+    const measured = info.quant.toLowerCase();
+    const other = measured === 'q4_k_m' ? 'q8_0' : 'q4_k_m';
+    const variant = (id: string, sizeBytes: number, downloaded: boolean) => ({ id, computeType: id, repo: `handy-computer/cohere-transcribe-03-2026-gguf/cohere-${id}.gguf`, sizeBytes, needBytes: sizeBytes, supported: true, recommended: false, downloaded });
+    mockCatalogOverride = {
+      'cohere-transcribe-03-2026': {
+        id: 'cohere-transcribe-03-2026', name: 'Cohere Transcribe', languages: ['ja', 'en'], recommended: true, tiers: [], order: 0, kind: 'asr',
+        repo: 'handy-computer/cohere-transcribe-03-2026-gguf', sizeBytes: 1_404_711_296,
+        variants: [variant(measured, 2_352_361_856, true), variant(other, 1_404_711_296, false)],
+      } as unknown as NativeModelInfo,
+    };
+    mockStatuses['cohere-transcribe-03-2026'] = 'ready';
+    mockSizes['cohere-transcribe-03-2026'] = 1_404_711_296;
+    try {
+      render(<NativeModelManagementSection stageFilter="asr" settings={mockSettings} update={mockUpdate} pair={{ source: 'ja', target: 'en' }} />);
+      const card = await screen.findByTestId('model-card-cohere-transcribe-03-2026');
+      expect(await within(card).findByTestId('variant-resolved-cohere-transcribe-03-2026')).toHaveTextContent(`${measured.toUpperCase()} · 2.3 GB`);
     } finally {
       mockCatalogOverride = null;
       delete mockStatuses['cohere-transcribe-03-2026'];

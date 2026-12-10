@@ -157,10 +157,14 @@ import { FAKE_WHOLE, fakeProvider } from '../../providers/fake/provider';
 import { createFakeSource } from '../../providers/fake/source';
 import useAudioStore from '../../stores/audioStore';
 import { useProviderStore } from '../../stores/providerStore';
+import { useLineUpStore } from '../../stores/lineUpStore';
 import { runsOn } from '../../stores/lineUpStore.testing';
 import { useRoutingStore } from '../../stores/routingStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useSubtitleStore } from '../../stores/subtitleStore';
+import { useConversationDisplayStore } from '../../stores/conversationDisplayStore';
+import { useFocusViewStore } from '../../stores/focusViewStore';
+import { FOCUS_DEFAULTS } from '../../lib/view/focusView';
 import { usePanelNotesStore } from '../../stores/panelNotesStore';
 import { useFeaturePrompts } from '../../stores/featurePromptsStore';
 import { useLayoutStore } from '../../stores/layoutStore';
@@ -1300,5 +1304,134 @@ describe('MainPanel — the live notes in the conversation\'s area', () => {
     useLiveNotesLayout.setState({ layout: 'notes' });
     const { container } = await renderPanel();
     expect(container.querySelector('.conversation-column')).not.toHaveAttribute('hidden');
+  });
+});
+
+// A leg set to translations shows the original where its run only transcribed; which run it was is the run's own
+// fact, not the setting's now (owner, 2026-12-08).
+describe('MainPanel under the translations-only display mode', () => {
+  const ORIGINAL = 'Hello, how are you?';
+  const TRANSLATION = 'こんにちは、お元気ですか？';
+  const lineUp = (transcriptionOnly: boolean) => ({ transcription: 'fake', translation: 'fake', speech: 'fake', summarisation: null, transcriptionOnly });
+  let lineUpBefore = useLineUpStore.getState();
+
+  beforeEach(() => {
+    lineUpBefore = useLineUpStore.getState();
+    useSettingsStore.setState({ speakerDisplayMode: 'translation' });
+  });
+  afterEach(() => {
+    useLineUpStore.setState(lineUpBefore, true);
+    useSettingsStore.setState({ speakerDisplayMode: 'both' });
+  });
+
+  /**
+   * One run, left stopped with its conversation on screen. The fake always speaks both sides, so a run that
+   * "only transcribed" is told to the conversation as its stages say it (translation: null), the way a
+   * transcription-only run's shape freezes them: the real run does so (`app/session.transcriptionOnly.test.ts`), which
+   * the fake here cannot be made to do.
+   */
+  async function runOnce(container: HTMLElement, transcribedOnly: boolean): Promise<void> {
+    await start(container);
+    playFirstExchange();
+    await click(container, () => expect(runner().state.getState().phase).toBe('idle'));
+    await act(() => runner().settled());
+    const { conversation } = runner();
+    const info = conversation.info!;
+    const legs = new Map(conversation.snapshot().map((leg) => [leg.leg, conversation.get(leg.leg)!] as const));
+    act(() => {
+      conversation.replace(legs, { ...info, stages: transcribedOnly ? { ...info.stages, translation: null, speech: null } : info.stages });
+      clock.advance(VIEW_INTERVAL_MS);
+    });
+  }
+
+  // The toolbar's button says what the rows show; the stored mode stays.
+  const speakerButtonMode = (container: HTMLElement) =>
+    container.querySelector('.display-mode-btn[data-scope="speaker"]')?.getAttribute('data-mode');
+
+  it('keeps showing the original of a run that only transcribed, after Translate is switched back on', async () => {
+    const { container } = await renderPanel();
+    act(() => { useLineUpStore.setState({ lineUp: lineUp(true) }); });
+    await runOnce(container, true);
+    expect(rowTexts(container)).toContain(ORIGINAL);
+    expect(speakerButtonMode(container)).toBe('source');
+
+    act(() => { useLineUpStore.setState({ lineUp: lineUp(false) }); });
+    expect(rowTexts(container)).toContain(ORIGINAL);
+    expect(rowTexts(container)).not.toContain(TRANSLATION);
+    expect(speakerButtonMode(container)).toBe('source');
+    expect(useSettingsStore.getState().speakerDisplayMode).toBe('translation');
+  });
+
+  it('keeps showing only the translations of a run that translated, after Translate is switched off', async () => {
+    const { container } = await renderPanel();
+    act(() => { useLineUpStore.setState({ lineUp: lineUp(false) }); });
+    await runOnce(container, false);
+    expect(rowTexts(container)).toContain(TRANSLATION);
+    expect(rowTexts(container)).not.toContain(ORIGINAL);
+    expect(speakerButtonMode(container)).toBe('translation');
+
+    act(() => { useLineUpStore.setState({ lineUp: lineUp(true) }); });
+    expect(rowTexts(container)).toContain(TRANSLATION);
+    expect(rowTexts(container)).not.toContain(ORIGINAL);
+    expect(speakerButtonMode(container)).toBe('translation');
+  });
+
+  describe('in the Focus view', () => {
+    const focusLines = (container: HTMLElement) => [...container.querySelectorAll('.focus-list .focus-line')].map((el) => el.textContent);
+    afterEach(() => {
+      useConversationDisplayStore.setState({ view: 'expanded', compactMode: false });
+      useFocusViewStore.setState({ conversation: { ...FOCUS_DEFAULTS.conversation } });
+    });
+
+    it('draws the exchange as a Focus block, by its own side modes, in place of the rows', async () => {
+      act(() => {
+        useConversationDisplayStore.setState({ view: 'focus', compactMode: false });
+        useFocusViewStore.setState({ conversation: { ...FOCUS_DEFAULTS.conversation, mine: 'both' } });
+      });
+      const { container } = await renderPanel();
+      act(() => { useLineUpStore.setState({ lineUp: lineUp(false) }); });
+      await runOnce(container, false);
+      expect(container.querySelector('.conversation-row')).toBeNull();
+      expect(focusLines(container)).toEqual([ORIGINAL, TRANSLATION]);
+      expect(container.querySelector('.focus-line--big')!.textContent).toBe(TRANSLATION);
+    });
+
+    it("shows the original of a run that only transcribed when Focus shows only translations", async () => {
+      act(() => {
+        useConversationDisplayStore.setState({ view: 'focus', compactMode: false });
+        useFocusViewStore.setState({ conversation: { ...FOCUS_DEFAULTS.conversation, mine: 'translation' } });
+      });
+      const { container } = await renderPanel();
+      act(() => { useLineUpStore.setState({ lineUp: lineUp(true) }); });
+      await runOnce(container, true);
+      expect(focusLines(container)).toEqual([ORIGINAL]);
+      expect(speakerButtonMode(container)).toBe('source');
+      expect(useFocusViewStore.getState().conversation.mine).toBe('translation');
+    });
+
+    // PR review: under the default "both" the translation was the big side, and a run that only transcribed has none,
+    // so its originals stayed small for the whole run.
+    it('draws the original big in a run that only transcribed, when Focus shows both sides', async () => {
+      act(() => {
+        useConversationDisplayStore.setState({ view: 'focus', compactMode: false });
+        useFocusViewStore.setState({ conversation: { ...FOCUS_DEFAULTS.conversation, mine: 'both' } });
+      });
+      const { container } = await renderPanel();
+      act(() => { useLineUpStore.setState({ lineUp: lineUp(true) }); });
+      await runOnce(container, true);
+      expect(focusLines(container)).toEqual([ORIGINAL]);
+      expect(container.querySelector('.focus-line--big')?.textContent).toBe(ORIGINAL);
+      expect(useFocusViewStore.getState().conversation.mine).toBe('both');
+    });
+
+    it("draws an unset big colour in the scheme's colour, not in a colour picked for Detailed's translations", async () => {
+      act(() => {
+        useConversationDisplayStore.setState({ view: 'focus', compactMode: false, translationTextColor: '#ff00ff' });
+      });
+      const { container } = await renderPanel();
+      const display = container.querySelector<HTMLElement>('.focus-display')!;
+      expect(display.style.getPropertyValue('--focus-big-color')).toBe('#e8e8e8');
+      act(() => { useConversationDisplayStore.setState({ translationTextColor: null }); });
+    });
   });
 });

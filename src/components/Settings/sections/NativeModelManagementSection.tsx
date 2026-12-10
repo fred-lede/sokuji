@@ -16,6 +16,7 @@ import {
   formatTps,
   resolvedTierState,
   formatMemMb,
+  nativeFileBytes,
   statusReposFor,
   buildBackendTooltipRows,
   pinsFromSelections,
@@ -23,6 +24,7 @@ import {
   type NativeModelCardSpec,
 } from '../../../lib/local-inference/native/nativeCatalog';
 import { NativeDeviceControl } from './NativeDeviceControl';
+import ToggleSwitch from '../shared/ToggleSwitch';
 import { LanguageTags } from './LanguageTags';
 import { directionKey, emptyDirection, splitDirection, type Stage } from '../../../lib/local-inference/selection/types';
 import { voiceStoreFor } from '../../../lib/local-inference/native/nativeVoiceStores';
@@ -195,10 +197,13 @@ const NativeModelCard: React.FC<{
     return variantProps.variants.find((v) => v.id === chosenId);
   }, [variantProps, ready]);
 
-  // Resolved variant label shown post-download: "FP8 · 7.8 GB"
+  // Resolved variant label shown post-download: "FP8 · 7.8 GB". The size is that quant's own: `sizes` holds the
+  // model's default quant's, which is another file whenever the one on disk is not the default.
   const resolvedVariantLabel = useMemo(() => {
-    if (!chosenVariant || !ready || sizeMb === null) return null;
-    return `${chosenVariant.computeType.toUpperCase()} · ${formatMemMb(sizeMb)}`;
+    if (!chosenVariant || !ready) return null;
+    const mb = chosenVariant.sizeBytes ? Math.round(chosenVariant.sizeBytes / 1e6) : sizeMb;
+    if (mb === null) return null;
+    return `${chosenVariant.computeType.toUpperCase()} · ${formatMemMb(mb)}`;
   }, [chosenVariant, ready, sizeMb]);
 
   // Cards whose license needs acknowledging (spec.license.requiresConsent) gate
@@ -290,6 +295,8 @@ const NativeModelCard: React.FC<{
                 {spec.note && <span className="model-card__lang-tag">{spec.note}</span>}
                 {(spec.streaming || bench?.facts?.streaming) && <span className="model-card__lang-tag" data-testid={`streaming-${spec.selectId}`}>{t('models.streaming', 'Streaming')}</span>}
                 {spec.clones && <span className="model-card__lang-tag" data-testid={`clones-${spec.selectId}`}>{t('models.clonesVoices', 'Clones voices')}</span>}
+                {/* Wording the licence fixes, so never translated. */}
+                {spec.license?.credit && <span className="model-card__lang-tag" lang="en" data-testid={`credit-${spec.selectId}`}>{spec.license.credit}</span>}
               </div>
               {(() => {
                 // The active card shows the RESOLVED device as a LIVE badge (highlighted,
@@ -578,6 +585,17 @@ export const NativeModelManagementSection: React.FC<{
     </label>
   );
 
+  // Offline recognizers only: a streaming one already shows text as it goes. Off, the text waits for the end of the turn.
+  const liveTextSwitch = catalog[selectedAsr]?.streaming ? null : (
+    <ToggleSwitch checked={settings.liveText !== false} onChange={() => update({ liveText: settings.liveText === false })}
+      label={t('models.liveText', 'Show text while speaking')}
+      tooltip={t('models.liveTextHelp', 'Re-runs the recognizer during speech so text and translations appear sooner. Uses more GPU or CPU.')}
+      disabled={isSessionActive} />
+  );
+  const asrDeviceControl = (
+    <><NativeDeviceControl stage="asr" value={settings.asrDevice} onChange={(asrDevice) => update({ asrDevice })} disabled={isSessionActive} />{liveTextSwitch}</>
+  );
+
   // The languages the list speaks about, and which recognition model is the pick (Recommended) or the quick one
   // (Faster) for them, by the catalog's method. Where the catalog picks none of the cards on offer (a language
   // pair it has no data for) the cards keep the Recommended mark our own catalog gave them, so the list never starts
@@ -793,15 +811,15 @@ export const NativeModelManagementSection: React.FC<{
     />
   );
 
-  // Storage footer: bytes used ≈ sum of download sizes for cached models (deduped by repo id).
+  // Storage footer: bytes used ≈ sum of download sizes for cached models (deduped by repo id), each the quant on disk.
   const usedBytes = useMemo(() => {
     const seen = new Set<string>();
     let total = 0;
     for (const id of allDownloadIds) {
-      if (statuses[id] === 'ready' && !seen.has(id)) { seen.add(id); total += sizes[id] || 0; }
+      if (statuses[id] === 'ready' && !seen.has(id)) { seen.add(id); total += nativeFileBytes(id, sizes, catalog, statusRepos); }
     }
     return total;
-  }, [allDownloadIds, statuses, sizes]);
+  }, [allDownloadIds, statuses, sizes, catalog, statusRepos]);
   const usedMb = Math.round(usedBytes / 1e6);
   const readyIds = useMemo(
     () => [...new Set(allDownloadIds.filter((id) => statuses[id] === 'ready'))],
@@ -846,7 +864,7 @@ export const NativeModelManagementSection: React.FC<{
     const cfg = {
       asr: {
         title: t('models.page.tag.asr', 'Recognition'), cards: asrCards, selected: selectedAsr, body: undefined,
-        device: <NativeDeviceControl stage="asr" value={settings.asrDevice} onChange={(asrDevice) => update({ asrDevice })} disabled={isSessionActive} />,
+        device: asrDeviceControl,
       },
       translation: {
         title: t('models.page.tag.translation', 'Translation'), cards: translationCards, selected: selectedTranslation, body: undefined,
@@ -897,7 +915,7 @@ export const NativeModelManagementSection: React.FC<{
       {(!stageFilter || stageFilter === 'asr') && (
         <ModelGroup id="model-asr" title={t('models.asrModels', 'ASR (Speech Recognition)')}
           bare={!!stageFilter}
-          aboveList={<NativeDeviceControl stage="asr" value={settings.asrDevice} onChange={(asrDevice) => update({ asrDevice })} disabled={isSessionActive} />}>
+          aboveList={asrDeviceControl}>
           {renderCards(asrCards, (c) => selectedAsr === c.selectId, 'asr',
             variantData, handlePinVariant)}
           {asrIncompatibleCards.length > 0 && (

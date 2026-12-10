@@ -175,7 +175,7 @@
     "vadPreSpeechPadDurationTooltip": "Mantém o áudio logo antes de a fala ser detectada, para que o primeiro som da frase não seja cortado. Valores maiores também enviam ao reconhecimento mais ruído de antes de você falar.",
     "smartTurn": "Inteligente",
     "smartTurnCheckAfter": "Verificar após",
-    "smartTurnCheckAfterTooltip": "Quanto tempo dura uma pausa antes de o Smart Turn verificar se você terminou de falar. Se terminou, o segmento acaba na hora, sem esperar a espera máxima.",
+    "smartTurnCheckAfterTooltip": "Quanto tempo dura uma pausa antes de o Smart Turn verificar se você terminou de falar. Se terminou, o segmento acaba na hora, sem esperar a espera máxima. Valores menores encerram os segmentos mais cedo, mas também cortam mais pausas no meio da frase.",
     "smartTurnThreshold": "Limiar de fim de turno",
     "smartTurnThresholdTooltip": "O quanto o Smart Turn precisa ter certeza de que você terminou antes de encerrar o segmento. Valores menores encerram mais segmentos antes, mas também cortam mais pausas no meio da frase.",
     "smartTurnMaxWait": "Espera máxima",
@@ -403,6 +403,9 @@
     "virtualMicTabs": "Microfone virtual · a aba da reunião",
     "lockedByMode": "Indisponível no modo \"{{mode}}\". Sua configuração é mantida.",
     "rowLockedByRun": "Fixo nesta sessão; pare-a para alterar.",
+    "onlyTranscribes": "Esta sessão só transcreve.",
+    "translateNotFaceToFace": "Indisponível cara a cara: nenhum serviço que transcreve sozinho oferece suporte a isso ainda.",
+    "translateNeedsTranscriber": "Este serviço traduz assim que se conecta, então não pode apenas transcrever. Escolha um transcritor que possa.",
     "realVoiceVolume": "Volume do Áudio Original",
     "mutualExclusivityNotice": "Conflito de Áudio",
     "mutualExclusivityParticipantTitle": "Não é possível ativar o Áudio do outro",
@@ -529,11 +532,11 @@
   "providers": {
     "kizunaai_soniox": {
       "name": "KizunaAI",
-      "description": "60 idiomas, 3.600 pares · clone sua própria voz"
+      "description": "60 idiomas, 3.600 pares · clone sua própria voz · detecta o idioma que eu falo (quando só o meu lado é traduzido) · sem modelos para rodar neste computador"
     },
     "kizunaai_qwen": {
       "name": "KizunaAI",
-      "description": "60 idiomas (29 com voz) · compartilhe sua tela para nomes e termos exatos"
+      "description": "60 idiomas (29 com voz) · compartilhe sua tela para nomes e termos exatos · clonagem de voz · sem modelos para rodar neste computador"
     },
     "openai": {
       "name": "OpenAI Realtime",
@@ -602,6 +605,8 @@
     "local_inference": {
       "name": "Este dispositivo",
       "nameWithNative": "Este dispositivo (WASM/WebGPU)",
+      "retiring": "Não é mais atualizado",
+      "retiringHint": "Não é mais atualizado. Mude para {{native}} em “Sessão e áudio”.",
       "description": "Funciona depois que os modelos são baixados neste computador; na primeira vez é preciso baixar vários GB.",
       "modelAsr": "ASR",
       "modelTranslation": "MT",
@@ -636,7 +641,8 @@
     "openai_compatible": {
       "name": "Serviço compatível com OpenAI",
       "description": "OpenRouter, DeepSeek, Ollama e outros, no endereço que você informar"
-    }
+    },
+    "oneStop": "Tudo em um · sem chave"
   },
   "logsPanel": {
     "autoScrollOn": "Rolagem automática ligada",
@@ -689,9 +695,7 @@
     "clearConversation": "Limpar conversa",
     "decreaseFontSize": "Diminuir tamanho da fonte",
     "increaseFontSize": "Aumentar tamanho da fonte",
-    "compactView": "Visualização compacta",
     "displaySettings": "Configurações de exibição",
-    "expandedView": "Visualização expandida",
     "displayMode": {
       "speaker": "Eu",
       "participant": "Outro",
@@ -770,6 +774,48 @@
     "clickToCancel": "Clique para cancelar",
     "whatIHear": "O que eu ouço",
     "audioSettings": "Configurações de áudio"
+  },
+  "displayView": {
+    "cycle": "Visualização: {{view}} (clique para mudar para {{next}})",
+    "menu": "Visualização",
+    "expanded": "Detalhada",
+    "compact": "Compacta",
+    "focus": "Foco"
+  },
+  "focusView": {
+    "bigColor": "Texto grande",
+    "smallColor": "Texto pequeno",
+    "smallScale": "Tamanho do texto pequeno",
+    "autoColour": "Auto (cor do texto grande, esmaecida)",
+    "header": "Nome e hora",
+    "headers": {
+      "label": "Uma linha",
+      "avatar": "Com avatar",
+      "time": "Só a hora",
+      "none": "Oculto"
+    },
+    "emphasisRow": "O texto grande mostra",
+    "emphasis": {
+      "translation": "Tradução",
+      "source": "Original"
+    },
+    "size": "Tamanho do texto grande",
+    "smaller": "Diminuir o texto grande",
+    "larger": "Aumentar o texto grande",
+    "weight": "Peso do texto grande",
+    "weights": {
+      "regular": "Normal",
+      "medium": "Médio",
+      "bold": "Negrito"
+    },
+    "dimMine": "Esmaecer o que eu disse",
+    "lines": "Frases exibidas",
+    "alignRow": "Alinhamento",
+    "align": {
+      "center": "Centralizado",
+      "start": "Esquerda"
+    },
+    "fadeOlder": "Esmaecer as frases mais antigas"
   },
   "modePicker": {
     "modeYou": "Eu",
@@ -1010,7 +1056,7 @@
       "summary": "{{count}} baixados, {{size}} no total",
       "import": "Importar um modelo de arquivos",
       "sessionTitle": "Modelos para a sessão (o serviço “Este dispositivo”)",
-      "sessionHint": "As etapas com “Este dispositivo” em “Idiomas e composição” usam os modelos baixados aqui.",
+      "sessionHint": "As etapas com “Este dispositivo” em “Sessão e áudio” usam os modelos baixados aqui.",
       "otherLanguages": "Modelos para outros idiomas ({{count}})",
       "helpersTitle": "Modelos auxiliares",
       "helpersHint": "Modelos pequenos que não pertencem a nenhuma etapa.",
@@ -1035,16 +1081,18 @@
       "tabNone": "Nenhum modelo baixado",
       "tabs": "Motor",
       "toHelpers": "Modelos auxiliares",
-      "downloadedChoose": "Baixado. Escolha-o em “Idiomas e composição” para usá-lo em uma sessão.",
+      "downloadedChoose": "Baixado. Escolha-o em “Sessão e áudio” para usá-lo em uma sessão.",
       "goChoose": "Escolher",
       "dismiss": "Dispensar",
-      "webgpuHintNamed": "Roda na própria janela do app e usa a GPU quando houver uma. Etapas definidas como “{{provider}}” em “Idiomas e composição” usam os modelos baixados aqui.",
+      "webgpuHintNamed": "Roda na própria janela do app e usa a GPU quando houver uma. Etapas definidas como “{{provider}}” em “Sessão e áudio” usam os modelos baixados aqui.",
       "otherDirection": "Mostrando os modelos de {{from}} → {{to}}, a direção de onde você veio.",
       "showDirection": "Mostrar {{from}} → {{to}}"
     },
     "streaming": "Streaming",
     "clonesVoices": "Clona vozes",
     "cloneOnly": "Somente modelos que podem clonar uma voz",
+    "liveText": "Mostrar texto enquanto fala",
+    "liveTextHelp": "Executa o reconhecedor de novo durante a fala para que o texto e as traduções apareçam mais cedo. Usa mais GPU ou CPU.",
     "faster": "Mais rápido",
     "gradeNone": "A precisão em {{language}} não foi medida",
     "speedNone": "A velocidade não foi medida",
@@ -1189,8 +1237,6 @@
       "stop": "Encerrar sessão",
       "fontDecrease": "Diminuir tamanho da fonte",
       "fontIncrease": "Aumentar tamanho da fonte",
-      "expand": "Visualização expandida",
-      "compact": "Visualização compacta",
       "clear": "Limpar conversa",
       "settings": "Configurações de legendas",
       "alwaysOnTop": "Sempre no topo",
@@ -1539,7 +1585,7 @@
     },
     "lineup": {
       "title": "A composição que será configurada",
-      "later": "Você pode mudar cada etapa depois em Configurações → Idiomas e composição."
+      "later": "Você pode mudar cada etapa depois em Configurações → Sessão e áudio."
     }
   },
   "tour": {
@@ -1641,6 +1687,8 @@
     "lineup_source_not_fixed": "{{provider}} precisa saber qual idioma é falado. Escolha-o no lugar de “Detecção Automática” ou escolha outro serviço de tradução.",
     "lineup_pair_not_translated": "{{provider}} não traduz {{source}} → {{target}}. Escolha outros idiomas ou outro serviço de tradução.",
     "lineup_face_to_face_apart": "“Cara a cara” precisa de um único serviço para transcrever e traduzir. Escolha {{provider}} também para a tradução ou defina “Onde está o outro” como “Em uma reunião”.",
+    "lineup_not_transcribing_alone": "“Traduzir” está desativado (somente transcrição) e {{provider}} não consegue transcrever sozinho. Escolha outro serviço para a transcrição ou ative “Traduzir” novamente.",
+    "lineup_face_to_face_transcribing_only": "Somente transcrição não está disponível cara a cara. Ative “Traduzir” novamente ou faça o outro participar a partir de uma reunião.",
     "session_in_use": "Outra janela ou outro dispositivo está usando esta conta. Encerre a sessão lá ou, se o Sokuji acabou de fechar inesperadamente, tente novamente em um minuto.",
     "previous_session_ending": "Sua sessão anterior ainda está sendo encerrada. Tente novamente em um minuto.",
     "app_capture_lost_using_system_audio": "A captura do aplicativo parou, então todo o áudio do sistema está sendo traduzido no lugar.",
@@ -1693,7 +1741,7 @@
     "org_wallet_frozen_owner_unnamed": "A conta da organização está pausada. Entre em contato com o suporte do Sokuji ou use seu próprio saldo.",
     "model_missing": "O serviço não oferece este modelo: {{detail}}",
     "quota": "A conta do serviço está sem créditos: {{detail}}",
-    "text_model_unset": "Escolha um modelo para a tradução, ou digite o nome dele, em “Idiomas e composição”.",
+    "text_model_unset": "Escolha um modelo para a tradução, ou digite o nome dele, em “Sessão e áudio”.",
     "address_missing": "Insira o endereço do serviço compatível em “Contas e chaves” antes de iniciar.",
     "address_invalid": "O endereço do serviço compatível não pode ser usado: {{detail}}",
     "saved_to_history": "Salvo no Histórico: você pode ver a transcrição e escrever notas.",
@@ -1888,7 +1936,7 @@
     "partlyLocked": "Parcialmente bloqueado durante uma sessão",
     "lockedLine": "Uma sessão está em andamento. Idiomas, composição, lista de palavras, modelos e chaves estão bloqueados; áudio, exibição e o restante podem ser alterados.",
     "categories": {
-      "lineup": "Idiomas e composição",
+      "lineup": "Sessão e áudio",
       "words": "Lista de palavras e contexto",
       "accounts": "Contas e chaves",
       "models": "Modelos locais e armazenamento",
@@ -1897,20 +1945,13 @@
       "history": "Histórico e notas",
       "general": "Geral"
     },
-    "groups": {
-      "session": "Sessão",
-      "providers": "Provedores e modelos",
-      "devices": "Dispositivos e exibição",
-      "data": "Dados",
-      "app": "Aplicativo"
-    },
     "words": {
-      "lineup": "idioma, idiomas, modo de fala, apertar para falar, transcrição, tradução, fala, voz, provedor, modelo, composição",
+      "lineup": "idioma, idiomas, modo de fala, apertar para falar, transcrição, tradução, fala, voz, provedor, modelo, composição, microfone, supressão de ruído, eco, alto-falante, fones de ouvido, monitor, passagem direta, microfone virtual, áudio do sistema",
       "words": "lista de palavras, termos, glossário, contexto",
       "accounts": "conta, entrar, chave de API, chaves, credencial, saldo",
       "models": "modelos, baixar, armazenamento, excluir, disco",
       "audio": "microfone, supressão de ruído, eco, alto-falante, fones de ouvido, monitor, passagem direta, microfone virtual, áudio do sistema",
-      "display": "fonte, tamanho, cor, compacto, legendas, legendas ao vivo, pré-visualização",
+      "display": "fonte, tamanho, cor, visualização, detalhada, compacta, compacto, visualização foco, foco, legendas, legendas ao vivo, pré-visualização",
       "history": "histórico, notas, pasta",
       "general": "idioma da interface, aparência, tema, atualizações, registros, configuração, ajuda, versão"
     },
@@ -1980,6 +2021,7 @@
         "keyNotVerified": "Chave não verificada",
         "checkingKey": "Verificando a chave…",
         "notUsed": "Não usado desta vez",
+        "notTranscribingAlone": "Este serviço não consegue transcrever sozinho.",
         "languageNotSpoken": "Idioma não compatível",
         "cannotCombine": "Não podem ser combinados",
         "notAvailable": "Indisponível aqui",
@@ -1988,6 +2030,10 @@
       },
       "speechModeHint": "Quando um trecho de fala vai para a tradução; fixo durante a sessão",
       "hint": "Qual serviço faz cada etapa",
+      "localEngine": {
+        "notice": "“{{old}}” não é mais atualizado. “{{native}}” é mais rápido e pode usar mais modelos de reconhecimento.",
+        "switch": "Mudar para {{native}}"
+      },
       "uses": {
         "turn": "Fim da fala",
         "key": "Tecla",
@@ -2027,13 +2073,15 @@
       "notesNeedSignInOrChoose": "Entre na sua conta, ou escolha a OpenAI aqui, para que as notas sejam escritas.",
       "notesNeedSignInOrKeyAndChoose": "Entre na sua conta, ou adicione uma chave da OpenAI em “Contas e chaves” e escolha a OpenAI aqui, para que as notas sejam escritas.",
       "speechNotUsed": "Desta vez nada é lido em voz alta: a tradução aparece só como texto.",
-      "speechHowToHear": "Para ouvi-la, escolha “ouvir” na frase acima."
+      "speechHowToHear": "Para ouvi-la, escolha “ouvir” na frase acima.",
+      "onlyTranscribes": "Esta sessão só transcreve. Ative “Traduzir” de novo acima para traduzir.",
+      "moreAfterSetup": "Os outros serviços aparecem aqui depois de configurados em “Contas e chaves”."
     },
     "display": {
       "surface": "Qual exibição",
       "main": "Janela principal",
       "captions": "Modo de legendas",
-      "compact": "Visualização compacta",
+      "shared": "As visualizações Detalhada e Compacta compartilham estas configurações.",
       "fontSize": "Tamanho do texto",
       "smaller": "Texto menor",
       "larger": "Texto maior",
@@ -2050,10 +2098,13 @@
       "empty": "Nada aparece aqui agora: os dois lados estão em “Nada”."
     },
     "intro": {
-      "accounts": "Contas e chaves: cada serviço é preenchido uma única vez. Depois, o que ele faz é escolhido em “Idiomas e composição”.",
+      "accounts": "Contas e chaves: cada serviço é preenchido uma única vez. Depois, o que ele faz é escolhido em “Sessão e áudio”.",
       "models": "Todos os modelos baixados neste computador são gerenciados aqui: os das sessões, os auxiliares e as vozes importadas.",
       "audio": "Microfone, fala e o áudio do outro lado. Tudo, exceto “Tradução que o outro lado ouve”, pode ser alterado durante uma sessão.",
       "display": "Os mesmos valores dos botões acima da conversa e da barra de legendas: onde quer que mude, vale na hora. A janela principal e o modo legenda têm os seus próprios."
+    },
+    "flow": {
+      "changeTheirAudio": "Alterar o áudio do outro lado"
     },
     "audio": {
       "micHint": "Por onde entra a minha voz",
@@ -2068,8 +2119,25 @@
         "caption": "Para onde vai o som. Linhas acesas estão ligadas agora, tracejadas desligadas; seguem os interruptores abaixo.",
         "translate": "Traduzir",
         "speech": "Gerar fala",
+        "transcribe": "Transcrever",
+        "transcribeTranslate": "Transcrever + traduzir",
+        "transcribeTranslateSpeech": "Transcrever + traduzir + gerar fala",
+        "joiner": " + ",
+        "notes": "Notas",
+        "notInEffect": "· ainda sem efeito",
         "ariaSteps": "Para onde vai o som: o que eu digo é traduzido e depois vira fala, que vai para o microfone virtual do outro lado e toca também do meu lado quando eu escuto; o que o outro lado diz é traduzido e depois vira fala, que toca no meu dispositivo de reprodução. Com um interruptor de fala desligado, a tradução é feita, mas não falada.",
-        "goTo": "Ir para a configuração “{{name}}”"
+        "goTo": "Ir para a configuração “{{name}}”",
+        "translateTipOn": "Traduzir · ligado. Desligado significa só transcrever; as duas linhas mudam juntas.",
+        "translateTipOff": "Traduzir · desligado: esta sessão só transcreve.",
+        "switchOtherHears": "O outro lado ouve",
+        "switchIHear": "Eu ouço",
+        "switchLive": "Ao vivo",
+        "switchAfter": "Depois",
+        "groupBoth": "Os dois lados",
+        "groupMine": "O que eu digo",
+        "groupTheirs": "O que o outro lado diz",
+        "groupNotes": "Notas",
+        "translateHint": "Desligado = só transcrever"
       }
     },
     "general": {
@@ -2249,13 +2317,13 @@
     "saveNotesTxt": "Salvar notas (.txt)",
     "copyNotes": "Copiar notas",
     "notesFailure": {
-      "no-service": "Nenhum serviço de notas configurado. Escolha um em “Idiomas e composição” e adicione a chave dele.",
+      "no-service": "Nenhum serviço de notas configurado. Escolha um em “Sessão e áudio” e adicione a chave dele.",
       "no-topics": "O modelo de notas não escreveu nenhum tópico.",
       "not-json": "O modelo de notas não respondeu no formato esperado.",
       "no-answer": "O modelo de notas não deu resposta.",
       "network": "Não foi possível acessar o serviço de notas.",
       "timeout": "O serviço de notas não respondeu a tempo.",
-      "no-model": "Nenhum modelo de notas escolhido. Escolha um no cartão “Notas” de “Idiomas e composição”.",
+      "no-model": "Nenhum modelo de notas escolhido. Escolha um no cartão “Notas” de “Sessão e áudio”.",
       "refused": "O serviço recusou a solicitação ({{status}}).",
       "sign-in": "Entre no Kizuna AI para escrever notas com ele.",
       "unavailable": "As notas do Kizuna AI ainda não estão disponíveis.",
@@ -2348,7 +2416,7 @@
     "notesExplainKizuna": "De cada sessão, o texto das frases, os números delas, qual lado e qual falante as disse e as grafias da sua lista de palavras passam pelo servidor da Kizuna AI até a OpenAI, que escreve as notas. A Kizuna AI não guarda nada disso. É pago com o saldo que paga as suas sessões. Nunca o áudio nem a tradução.",
     "liveExplainKizuna": "Durante uma sessão, a cada 20 segundos as frases novas (texto, números e qual lado e qual falante as disse), as notas até agora e as grafias da sua lista de palavras passam pelo servidor da Kizuna AI até a OpenAI, que escreve as notas. A Kizuna AI não guarda nada disso. É pago com o saldo que paga as suas sessões. Nunca o áudio nem a tradução.",
     "notesModelKizuna": "A Kizuna AI escreve as notas com {{model}}.",
-    "notesModelLineUp": "É escolhido com o serviço de notas, no cartão “Notas” de “Idiomas e composição”.",
+    "notesModelLineUp": "É escolhido com o serviço de notas, no cartão “Notas” de “Sessão e áudio”.",
     "copyConversation": "Copiar a conversa",
     "saveConversationTxt": "Salvar a conversa (.txt)",
     "saveConversationJson": "Salvar a conversa (.json)",
@@ -2516,6 +2584,12 @@
       "ios": "iPhone",
       "android": "Android",
       "both": "iPhone e Android"
+    },
+    "localEngine": {
+      "title": "“{{old}}” não é mais atualizado",
+      "body": "Sua composição usa esse mecanismo. “{{native}}” é mais rápido e pode usar mais modelos de reconhecimento.",
+      "showMe": "Mostrar",
+      "notNow": "Agora não"
     }
   }
 }

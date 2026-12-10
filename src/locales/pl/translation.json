@@ -175,7 +175,7 @@
     "vadPreSpeechPadDurationTooltip": "Zachowuje dźwięk tuż przed wykryciem mowy, aby nie ucinać pierwszego dźwięku zdania. Większe wartości przekazują też do rozpoznawania więcej szumu sprzed rozpoczęcia mówienia.",
     "smartTurn": "Inteligentny",
     "smartTurnCheckAfter": "Sprawdź po",
-    "smartTurnCheckAfterTooltip": "Jak długo trwa pauza, zanim Smart Turn sprawdzi, czy skończyłeś mówić. Jeśli tak, segment kończy się od razu, bez czekania na maks. oczekiwanie.",
+    "smartTurnCheckAfterTooltip": "Jak długo trwa pauza, zanim Smart Turn sprawdzi, czy skończyłeś mówić. Jeśli tak, segment kończy się od razu, bez czekania na maks. oczekiwanie. Niższe wartości kończą segmenty wcześniej, ale też częściej przerywają pauzy w środku zdania.",
     "smartTurnThreshold": "Próg końca wypowiedzi",
     "smartTurnThresholdTooltip": "Jak pewny musi być Smart Turn, że skończyłeś, zanim zakończy segment. Niższe wartości kończą wcześniej więcej segmentów, ale też częściej przerywają pauzy w środku zdania.",
     "smartTurnMaxWait": "Maks. oczekiwanie",
@@ -403,6 +403,9 @@
     "virtualMicTabs": "Wirtualny mikrofon · karta spotkania",
     "lockedByMode": "Niedostępne w trybie „{{mode}}”. Twoje ustawienie zostaje zachowane.",
     "rowLockedByRun": "Ustalone na tę sesję; zatrzymaj ją, aby zmienić.",
+    "onlyTranscribes": "Ta sesja tylko transkrybuje.",
+    "translateNotFaceToFace": "Niedostępne w rozmowie twarzą w twarz: żadna usługa transkrybująca samodzielnie jeszcze tego nie obsługuje.",
+    "translateNeedsTranscriber": "Ta usługa tłumaczy od razu po połączeniu, więc nie może tylko transkrybować. Wybierz usługę transkrypcji, która to potrafi.",
     "realVoiceVolume": "Głośność Oryginalnego Dźwięku",
     "mutualExclusivityNotice": "Konflikt dźwięku",
     "mutualExclusivityParticipantTitle": "Nie można włączyć Dźwięku rozmówcy",
@@ -529,11 +532,11 @@
   "providers": {
     "kizunaai_soniox": {
       "name": "KizunaAI",
-      "description": "60 języków, 3600 par językowych · sklonuj własny głos"
+      "description": "60 języków, 3600 par językowych · sklonuj własny głos · rozpoznaje język, którym mówię (gdy tłumaczona jest tylko moja strona) · bez modeli do uruchamiania na tym komputerze"
     },
     "kizunaai_qwen": {
       "name": "KizunaAI",
-      "description": "60 języków (29 z głosem) · udostępnij ekran, by nazwy i terminy były dokładne"
+      "description": "60 języków (29 z głosem) · udostępnij ekran, by nazwy i terminy były dokładne · klonowanie głosu · bez modeli do uruchamiania na tym komputerze"
     },
     "openai": {
       "name": "OpenAI Realtime",
@@ -602,6 +605,8 @@
     "local_inference": {
       "name": "To urządzenie",
       "nameWithNative": "To urządzenie (WASM/WebGPU)",
+      "retiring": "Bez dalszych aktualizacji",
+      "retiringHint": "Bez dalszych aktualizacji. Przełącz na {{native}} w „Sesja i dźwięk”.",
       "description": "Działa po pobraniu modeli na ten komputer; za pierwszym razem trzeba pobrać kilka GB.",
       "modelAsr": "ASR",
       "modelTranslation": "MT",
@@ -636,7 +641,8 @@
     "openai_compatible": {
       "name": "Usługa zgodna z OpenAI",
       "description": "OpenRouter, DeepSeek, Ollama i inne, pod adresem, który podasz"
-    }
+    },
+    "oneStop": "Wszystko w jednym · bez klucza"
   },
   "logsPanel": {
     "autoScrollOn": "Auto-przewijanie włączone",
@@ -689,9 +695,7 @@
     "clearConversation": "Wyczyść rozmowę",
     "decreaseFontSize": "Zmniejsz czcionkę",
     "increaseFontSize": "Powiększ czcionkę",
-    "compactView": "Widok kompaktowy",
     "displaySettings": "Ustawienia wyświetlania",
-    "expandedView": "Widok rozszerzony",
     "displayMode": {
       "speaker": "Ja",
       "participant": "Rozmówca",
@@ -770,6 +774,48 @@
     "clickToCancel": "Kliknij, aby anulować",
     "whatIHear": "Co słyszę",
     "audioSettings": "Ustawienia dźwięku"
+  },
+  "displayView": {
+    "cycle": "Widok: {{view}} (kliknij, aby przełączyć na {{next}})",
+    "menu": "Widok",
+    "expanded": "Szczegółowy",
+    "compact": "Kompaktowy",
+    "focus": "Skupienie"
+  },
+  "focusView": {
+    "bigColor": "Duży tekst",
+    "smallColor": "Mały tekst",
+    "smallScale": "Rozmiar małego tekstu",
+    "autoColour": "Auto (kolor dużego tekstu, przygaszony)",
+    "header": "Imię i godzina",
+    "headers": {
+      "label": "Jedna linia",
+      "avatar": "Z awatarem",
+      "time": "Tylko godzina",
+      "none": "Ukryte"
+    },
+    "emphasisRow": "Duży tekst pokazuje",
+    "emphasis": {
+      "translation": "Tłumaczenie",
+      "source": "Oryginał"
+    },
+    "size": "Rozmiar dużego tekstu",
+    "smaller": "Zmniejsz duży tekst",
+    "larger": "Powiększ duży tekst",
+    "weight": "Grubość dużego tekstu",
+    "weights": {
+      "regular": "Normalna",
+      "medium": "Średnia",
+      "bold": "Pogrubiona"
+    },
+    "dimMine": "Przyciemnij moje wypowiedzi",
+    "lines": "Wyświetlane zdania",
+    "alignRow": "Wyrównanie",
+    "align": {
+      "center": "Do środka",
+      "start": "Do lewej"
+    },
+    "fadeOlder": "Wygaszaj starsze zdania"
   },
   "modePicker": {
     "modeYou": "Ja",
@@ -1010,7 +1056,7 @@
       "summary": "Pobrano: {{count}}, razem {{size}}",
       "import": "Importuj model z plików",
       "sessionTitle": "Modele do sesji (usługa „To urządzenie”)",
-      "sessionHint": "Etapy ustawione na „To urządzenie” w „Języki i skład sesji” używają modeli pobranych tutaj.",
+      "sessionHint": "Etapy ustawione na „To urządzenie” w „Sesja i dźwięk” używają modeli pobranych tutaj.",
       "otherLanguages": "Modele dla innych języków ({{count}})",
       "helpersTitle": "Modele pomocnicze",
       "helpersHint": "Małe modele, które nie należą do żadnego etapu.",
@@ -1035,16 +1081,18 @@
       "tabNone": "Nie pobrano żadnych modeli",
       "tabs": "Silnik",
       "toHelpers": "Modele pomocnicze",
-      "downloadedChoose": "Pobrano. Wybierz go w „Języki i zestaw”, aby użyć w sesji.",
+      "downloadedChoose": "Pobrano. Wybierz go w „Sesja i dźwięk”, aby użyć w sesji.",
       "goChoose": "Wybierz",
       "dismiss": "Odrzuć",
-      "webgpuHintNamed": "Działa w oknie samej aplikacji i korzysta z GPU, jeśli jest dostępne. Etapy ustawione na „{{provider}}” w „Języki i zestaw” używają modeli pobranych tutaj.",
+      "webgpuHintNamed": "Działa w oknie samej aplikacji i korzysta z GPU, jeśli jest dostępne. Etapy ustawione na „{{provider}}” w „Sesja i dźwięk” używają modeli pobranych tutaj.",
       "otherDirection": "Wyświetlane są modele dla {{from}} → {{to}}, czyli kierunku, z którego otwarto tę stronę.",
       "showDirection": "Pokaż {{from}} → {{to}}"
     },
     "streaming": "Strumieniowe",
     "clonesVoices": "Klonuje głosy",
     "cloneOnly": "Tylko modele, które potrafią sklonować głos",
+    "liveText": "Pokazuj tekst podczas mówienia",
+    "liveTextHelp": "Uruchamia rozpoznawanie ponownie w trakcie mowy, dzięki czemu tekst i tłumaczenia pojawiają się szybciej. Zużywa więcej GPU lub CPU.",
     "faster": "Szybsze",
     "gradeNone": "Nie zmierzono dokładności ({{language}})",
     "speedNone": "Nie zmierzono szybkości",
@@ -1189,8 +1237,6 @@
       "stop": "Zatrzymaj sesję",
       "fontDecrease": "Zmniejsz czcionkę",
       "fontIncrease": "Powiększ czcionkę",
-      "expand": "Widok rozszerzony",
-      "compact": "Widok kompaktowy",
       "clear": "Wyczyść rozmowę",
       "settings": "Ustawienia napisów",
       "alwaysOnTop": "Zawsze na wierzchu",
@@ -1539,7 +1585,7 @@
     },
     "lineup": {
       "title": "Zestaw, który zostanie ustawiony",
-      "later": "Każdy etap możesz później zmienić w Ustawienia → Języki i zestaw."
+      "later": "Każdy etap możesz później zmienić w Ustawienia → Sesja i dźwięk."
     }
   },
   "tour": {
@@ -1641,6 +1687,8 @@
     "lineup_source_not_fixed": "Usługa {{provider}} musi znać język mówiony. Wybierz go zamiast opcji „Automatyczne Wykrywanie” albo wybierz inną usługę tłumaczenia.",
     "lineup_pair_not_translated": "Usługa {{provider}} nie tłumaczy w kierunku {{source}} → {{target}}. Wybierz inne języki albo inną usługę tłumaczenia.",
     "lineup_face_to_face_apart": "Tryb „Twarzą w twarz” wymaga jednej usługi do transkrypcji i tłumaczenia. Wybierz usługę {{provider}} także do tłumaczenia albo ustaw „Gdzie jest rozmówca” na „Na spotkaniu”.",
+    "lineup_not_transcribing_alone": "„Tłumaczenie” jest wyłączone (tylko transkrypcja), a usługa {{provider}} nie potrafi transkrybować samodzielnie. Wybierz inną usługę do transkrypcji albo włącz „Tłumaczenie” z powrotem.",
+    "lineup_face_to_face_transcribing_only": "Sama transkrypcja nie jest dostępna w trybie twarzą w twarz. Włącz „Tłumaczenie” z powrotem albo niech druga strona dołączy ze spotkania.",
     "session_in_use": "Inne okno lub urządzenie korzysta z tego konta. Zatrzymaj tam sesję, a jeśli Sokuji właśnie nieoczekiwanie się zamknął, spróbuj ponownie za minutę.",
     "previous_session_ending": "Twoja poprzednia sesja wciąż się kończy. Spróbuj ponownie za minutę.",
     "app_capture_lost_using_system_audio": "Przechwytywanie aplikacji zostało przerwane, więc tłumaczony jest teraz cały dźwięk systemowy.",
@@ -1693,7 +1741,7 @@
     "org_wallet_frozen_owner_unnamed": "Konto organizacji zostało wstrzymane. Skontaktuj się z pomocą techniczną Sokuji lub użyj własnego salda.",
     "model_missing": "Usługa nie oferuje tego modelu: {{detail}}",
     "quota": "Na koncie usługi nie ma już środków: {{detail}}",
-    "text_model_unset": "Wybierz model do tłumaczenia lub wpisz jego nazwę w „Języki i zestaw”.",
+    "text_model_unset": "Wybierz model do tłumaczenia lub wpisz jego nazwę w „Sesja i dźwięk”.",
     "address_missing": "Przed rozpoczęciem wpisz adres zgodnej usługi w „Konta i klucze”.",
     "address_invalid": "Nie można użyć adresu zgodnej usługi: {{detail}}",
     "saved_to_history": "Zapisano w Historii: możesz przejrzeć transkrypcję i napisać notatki.",
@@ -1888,7 +1936,7 @@
     "partlyLocked": "Częściowo zablokowane w trakcie sesji",
     "lockedLine": "Trwa sesja. Języki, zestaw, lista słów, modele i klucze są zablokowane; dźwięk, wyświetlanie i resztę można zmieniać.",
     "categories": {
-      "lineup": "Języki i zestaw",
+      "lineup": "Sesja i dźwięk",
       "words": "Lista słów i kontekst",
       "accounts": "Konta i klucze",
       "models": "Modele lokalne i miejsce na dysku",
@@ -1897,20 +1945,13 @@
       "history": "Historia i notatki",
       "general": "Ogólne"
     },
-    "groups": {
-      "session": "Sesja",
-      "providers": "Dostawcy i modele",
-      "devices": "Urządzenia i wyświetlanie",
-      "data": "Dane",
-      "app": "Aplikacja"
-    },
     "words": {
-      "lineup": "język, języki, tryb mowy, naciśnij i mów, transkrypcja, tłumaczenie, mowa, głos, dostawca, model, zestaw",
+      "lineup": "język, języki, tryb mowy, naciśnij i mów, transkrypcja, tłumaczenie, mowa, głos, dostawca, model, zestaw, mikrofon, tłumienie szumów, echo, głośnik, słuchawki, odsłuch, przekazywanie, wirtualny mikrofon, dźwięk systemowy",
       "words": "lista słów, terminy, słowniczek, kontekst",
       "accounts": "konto, zaloguj, klucz API, klucze, dane logowania, saldo",
       "models": "modele, pobierz, miejsce, usuń, dysk",
       "audio": "mikrofon, tłumienie szumów, echo, głośnik, słuchawki, odsłuch, przekazywanie, wirtualny mikrofon, dźwięk systemowy",
-      "display": "czcionka, rozmiar, kolor, kompaktowy, napisy, podpisy, podgląd",
+      "display": "czcionka, rozmiar, kolor, widok, szczegółowy, kompaktowy, widok skupienia, skupienie, fokus, napisy, podpisy, podgląd",
       "history": "historia, notatki, folder",
       "general": "język interfejsu, wygląd, motyw, aktualizacje, logi, konfiguracja, pomoc, wersja"
     },
@@ -1980,6 +2021,7 @@
         "keyNotVerified": "Klucz niezweryfikowany",
         "checkingKey": "Sprawdzanie klucza…",
         "notUsed": "Tym razem nieużywane",
+        "notTranscribingAlone": "Ta usługa nie potrafi transkrybować samodzielnie.",
         "languageNotSpoken": "Język nieobsługiwany",
         "cannotCombine": "Nie można połączyć",
         "notAvailable": "Tutaj niedostępne",
@@ -1988,6 +2030,10 @@
       },
       "speechModeHint": "Kiedy fragment mowy idzie do tłumaczenia; stałe w trakcie sesji",
       "hint": "Która usługa wykonuje każdy etap",
+      "localEngine": {
+        "notice": "„{{old}}” nie jest już aktualizowane. „{{native}}” działa szybciej i obsługuje więcej modeli rozpoznawania.",
+        "switch": "Przełącz na {{native}}"
+      },
       "uses": {
         "turn": "Koniec wypowiedzi",
         "key": "Klawisz",
@@ -2027,13 +2073,15 @@
       "notesNeedSignInOrChoose": "Zaloguj się albo wybierz tutaj OpenAI, aby notatki były pisane.",
       "notesNeedSignInOrKeyAndChoose": "Zaloguj się albo dodaj klucz OpenAI w „Konta i klucze” i wybierz tutaj OpenAI, aby notatki były pisane.",
       "speechNotUsed": "Tym razem nic nie jest czytane na głos: tłumaczenie widać tylko jako tekst.",
-      "speechHowToHear": "Aby było czytane, wybierz „słyszeć” w zdaniu powyżej."
+      "speechHowToHear": "Aby było czytane, wybierz „słyszeć” w zdaniu powyżej.",
+      "onlyTranscribes": "Ta sesja tylko transkrybuje. Włącz ponownie „Tłumaczenie” powyżej, aby tłumaczyć.",
+      "moreAfterSetup": "Inne usługi pojawią się tutaj po skonfigurowaniu w „Konta i klucze”."
     },
     "display": {
       "surface": "Który widok",
       "main": "Okno główne",
       "captions": "Tryb napisów",
-      "compact": "Widok kompaktowy",
+      "shared": "Widoki Szczegółowy i Kompaktowy mają wspólne ustawienia.",
       "fontSize": "Rozmiar tekstu",
       "smaller": "Mniejszy tekst",
       "larger": "Większy tekst",
@@ -2050,10 +2098,13 @@
       "empty": "Nic tu teraz nie widać: obie strony mają ustawione „Nic”."
     },
     "intro": {
-      "accounts": "Konta i klucze: każdą usługę wypełnia się raz. Potem jej zadania wybiera się w „Języki i zestaw”.",
+      "accounts": "Konta i klucze: każdą usługę wypełnia się raz. Potem jej zadania wybiera się w „Sesja i dźwięk”.",
       "models": "Tutaj zarządzasz wszystkimi modelami pobranymi na ten komputer: sesyjnymi, pomocniczymi i zaimportowanymi głosami.",
       "audio": "Mikrofon, mowa i dźwięk drugiej strony. Wszystko poza „Tłumaczenie, które słyszy druga strona” można zmienić w trakcie sesji.",
       "display": "Te same wartości co przyciski nad rozmową i na pasku napisów: gdziekolwiek je zmienisz, działają od razu. Okno główne i tryb napisów mają osobne."
+    },
+    "flow": {
+      "changeTheirAudio": "Zmień dźwięk drugiej strony"
     },
     "audio": {
       "micHint": "Skąd wchodzi mój głos",
@@ -2068,8 +2119,25 @@
         "caption": "Dokąd idzie dźwięk. Jasne linie są teraz włączone, przerywane wyłączone; zmieniają się z przełącznikami poniżej.",
         "translate": "Tłumaczenie",
         "speech": "Synteza mowy",
+        "transcribe": "Transkrybuj",
+        "transcribeTranslate": "Transkrybuj + tłumaczenie",
+        "transcribeTranslateSpeech": "Transkrybuj + tłumaczenie + synteza mowy",
+        "joiner": " + ",
+        "notes": "Notatki",
+        "notInEffect": "· jeszcze nie działa",
         "ariaSteps": "Dokąd idzie dźwięk: to, co mówię, jest tłumaczone, a potem zamieniane na mowę, która trafia do wirtualnego mikrofonu dla drugiej strony i gra też u mnie, gdy słucham; to, co mówi druga strona, jest tłumaczone, a potem zamieniane na mowę, która gra na moim urządzeniu odtwarzania. Gdy przełącznik mowy jest wyłączony, tłumaczenie powstaje, ale nie jest wypowiadane.",
-        "goTo": "Przejdź do ustawienia „{{name}}”"
+        "goTo": "Przejdź do ustawienia „{{name}}”",
+        "translateTipOn": "Tłumaczenie · włączone. Wyłączone oznacza tylko transkrypcję; oba wiersze zmieniają się razem.",
+        "translateTipOff": "Tłumaczenie · wyłączone: ta sesja tylko transkrybuje.",
+        "switchOtherHears": "Druga strona słyszy",
+        "switchIHear": "Ja słyszę",
+        "switchLive": "Na żywo",
+        "switchAfter": "Po sesji",
+        "groupBoth": "Obie strony",
+        "groupMine": "Co mówię",
+        "groupTheirs": "Co mówi druga strona",
+        "groupNotes": "Notatki",
+        "translateHint": "Wyłączone = tylko transkrypcja"
       }
     },
     "general": {
@@ -2249,13 +2317,13 @@
     "saveNotesTxt": "Zapisz notatki (.txt)",
     "copyNotes": "Kopiuj notatki",
     "notesFailure": {
-      "no-service": "Nie ustawiono usługi do notatek. Wybierz ją w „Języki i zestaw” i dodaj jej klucz.",
+      "no-service": "Nie ustawiono usługi do notatek. Wybierz ją w „Sesja i dźwięk” i dodaj jej klucz.",
       "no-topics": "Model notatek nie napisał żadnego tematu.",
       "not-json": "Model notatek nie odpowiedział w oczekiwanej formie.",
       "no-answer": "Model notatek nie udzielił odpowiedzi.",
       "network": "Nie udało się połączyć z usługą notatek.",
       "timeout": "Usługa notatek nie odpowiedziała na czas.",
-      "no-model": "Nie wybrano modelu notatek. Wybierz go na karcie „Notatki” w „Języki i zestaw”.",
+      "no-model": "Nie wybrano modelu notatek. Wybierz go na karcie „Notatki” w „Sesja i dźwięk”.",
       "refused": "Usługa odrzuciła żądanie ({{status}}).",
       "sign-in": "Zaloguj się do Kizuna AI, aby pisać nim notatki.",
       "unavailable": "Notatki od Kizuna AI nie są jeszcze dostępne.",
@@ -2348,7 +2416,7 @@
     "notesExplainKizuna": "Dla każdej sesji tekst jej zdań, ich numery, to, która strona i który mówca je wypowiedział, oraz pisownia z Twojej listy słów trafiają przez serwer Kizuna AI do OpenAI, które pisze notatki. Kizuna AI niczego z tego nie przechowuje. Płaci się z salda, które płaci za Twoje sesje. Nigdy dźwięk ani tłumaczenie.",
     "liveExplainKizuna": "Podczas sesji co 20 sekund nowe zdania (ich tekst, numery oraz to, która strona i który mówca je wypowiedział), dotychczasowe notatki i pisownia z Twojej listy słów trafiają przez serwer Kizuna AI do OpenAI, które pisze notatki. Kizuna AI niczego z tego nie przechowuje. Płaci się z salda, które płaci za Twoje sesje. Nigdy dźwięk ani tłumaczenie.",
     "notesModelKizuna": "Kizuna AI pisze notatki modelem {{model}}.",
-    "notesModelLineUp": "Wybierany razem z usługą notatek, na karcie „Notatki” w „Języki i zestaw”.",
+    "notesModelLineUp": "Wybierany razem z usługą notatek, na karcie „Notatki” w „Sesja i dźwięk”.",
     "copyConversation": "Kopiuj rozmowę",
     "saveConversationTxt": "Zapisz rozmowę (.txt)",
     "saveConversationJson": "Zapisz rozmowę (.json)",
@@ -2516,6 +2584,12 @@
       "ios": "iPhone",
       "android": "Android",
       "both": "iPhone i Android"
+    },
+    "localEngine": {
+      "title": "„{{old}}” nie jest już aktualizowane",
+      "body": "Twój zestaw z niego korzysta. „{{native}}” działa szybciej i obsługuje więcej modeli rozpoznawania.",
+      "showMe": "Pokaż",
+      "notNow": "Nie teraz"
     }
   }
 }

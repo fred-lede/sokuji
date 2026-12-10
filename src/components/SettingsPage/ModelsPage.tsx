@@ -36,6 +36,8 @@ import { providerNameKey } from '../../providers/nameKey';
 import { ModelCard } from '../Settings/shared/ModelCard';
 import { ModelStageList } from '../Settings/shared/ModelStageList';
 import { NativeModelsGroup } from './NativeModelsGroup';
+import { nativeRunsHere } from '../../lib/lineup/toNative';
+import { nativeFileBytes } from '../../lib/local-inference/native/nativeCatalog';
 import { EngineStatusLine } from '../Settings/sections/EngineStatusLine';
 import type { LocalInferenceSettings } from '../../providers/localInference/settings';
 import type { LanguagePair } from '../../lib/run/types';
@@ -134,6 +136,8 @@ export function ModelsPage({ locked, settings, pair }: { locked: boolean; settin
   };
   const nativeStatuses = useNativeModelStatuses();
   const nativeSizes = useNativeModelSizes();
+  const nativeCatalog = useNativeModelStore((s) => s.catalog);
+  const nativeStatusRepos = useNativeModelStore((s) => s.statusRepos);
 
   // What is on disk outside the model store: the dictionary and the imported voices; looked at again after a change.
   useEffect(() => {
@@ -253,7 +257,7 @@ export function ModelsPage({ locked, settings, pair }: { locked: boolean; settin
   // What each engine's library holds, for its tab and for the page's one summary.
   const webgpuBytes = MODEL_MANIFEST.reduce((n, m) => n + (SESSION_TYPES.has(m.type) && !m.isCloudModel && statuses[m.id] === 'downloaded' ? getModelSizeMb(m, features) * MB : 0), 0);
   const nativeReady = nativeOffered ? Object.keys(nativeStatuses).filter((id) => nativeStatuses[id] === 'ready') : [];
-  const nativeBytes = nativeReady.reduce((n, id) => n + (nativeSizes[id] ?? 0), 0);
+  const nativeBytes = nativeReady.reduce((n, id) => n + nativeFileBytes(id, nativeSizes, nativeCatalog, nativeStatusRepos), 0);
   const count = sessionDownloaded + nativeReady.length + Number(turnPhase === 'ready') + Number(packPhase === 'ready') + Number(dictStored === true) + imported.length;
   const anything = count > 0;
 
@@ -283,13 +287,20 @@ export function ModelsPage({ locked, settings, pair }: { locked: boolean; settin
     setLooks((n) => n + 1);
   };
 
+  // The WASM/WebGPU engine is no longer updated where the native one is offered (owner, 2026-12-09): its library's hint
+  // says so, and where to switch, on a computer the native engine runs on.
+  const retiringHint = nativeOffered && nativeRunsHere(engineStatus) && (
+    <span className="models-group__retiring">
+      {t('providers.local_inference.retiringHint', 'No longer updated. Switch to {{native}} in Session and audio.', { native: t('providers.local_native.name', 'This device (Native)') })}
+    </span>
+  );
   const webgpuGroup = (
         <Group title={nativeOffered ? t('models.page.webgpuTitle', 'WASM/WebGPU engine') : t('models.page.sessionTitle', 'Models for the session (the “This device” service)')}
           hint={nativeOffered
             // The service named as the line-up names it, now that two engines are on offer (review on #888).
-            ? t('models.page.webgpuHintNamed', 'Runs in the app’s own window and uses the GPU when there is one. Stages set to “{{provider}}” in “Languages and line-up” use the models downloaded here.',
-              { provider: t(providerNameKey('local_inference'), 'This device (WASM/WebGPU)') })
-            : t('models.page.sessionHint', 'Stages set to “This device” in “Languages and line-up” use the models downloaded here.')}>
+            ? <>{t('models.page.webgpuHintNamed', 'Runs in the app’s own window and uses the GPU when there is one. Stages set to “{{provider}}” in “Session and audio” use the models downloaded here.',
+              { provider: t(providerNameKey('local_inference'), 'This device (WASM/WebGPU)') })}{retiringHint}</>
+            : t('models.page.sessionHint', 'Stages set to “This device” in “Session and audio” use the models downloaded here.')}>
           {stageGroups.map(({ stage, shown, rest, others }) => (
             // Anchored for an engine slot's "Browse library…" (B-20): the page scrolls here and lights the group.
             <ModelStageList key={stage} title={t(TAGS[stage][0], TAGS[stage][1])} id={`models-${stage}-section`}

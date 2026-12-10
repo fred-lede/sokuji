@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { TRANSIENT_NOTICE_MS } from '../../lib/view/filter';
 import type { Entry, Row } from '../../lib/projection/types';
 import { SubtitleBody, type SubtitleBodyProps } from './SubtitleBands';
+import { FOCUS_DEFAULTS } from '../../lib/view/focusView';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -21,7 +22,7 @@ const exchange = (id: string, source: Row[], translation: Row[] = []): Entry =>
 const props = (over: Partial<SubtitleBodyProps> = {}): SubtitleBodyProps => ({
   entries: [exchange('a', [row('s1', 0, 0, 'Hello.')], [row('t1', 0, 0, 'こんにちは。', 'translation')])],
   lit: new Map(),
-  compact: true,
+  view: 'compact',
   fontSize: 24,
   filters: { speaker: 'both', participant: 'both' },
   newItemHighlightEnabled: true,
@@ -53,6 +54,34 @@ describe('SubtitleBody — compact', () => {
   it('lights the spoken characters of a stretch', () => {
     const { container } = render(<SubtitleBody {...props({ lit: new Map([['t1', 3]]) })} />);
     expect(container.querySelector('.subtitle-stream__line--translation .karaoke-played')?.textContent).toBe('こんに');
+  });
+
+  it('greys the tail past stableEnd', () => {
+    const open: Row = { ...row('s1', 0, 0, 'Hello wor'), final: false, stableEnd: 6 };
+    const { container } = render(<SubtitleBody {...props({ entries: [exchange('a', [open])] })} />);
+    const line = container.querySelector('.subtitle-stream__line--source')!;
+    expect(line.querySelector('.text-tentative')?.textContent).toBe('wor');
+    expect(line.textContent).toBe('Hello wor');
+  });
+
+  it('greys an open segment of several rows from its true boundary: a settled earlier row stays whole, the row holding it splits', () => {
+    // "One. Two is great. Three", 8 characters stable, one sentence per row: each row's stableEnd as `cutSegment` clamps it.
+    const open = (r: Row, stableEnd: number): Row => ({ ...r, final: false, stableEnd });
+    const rows = [open(row('s1', 0, 0, 'One.'), 4), open(row('s1', 1, 4, ' Two is great.'), 8), open(row('s1', 2, 18, ' Three'), 18)];
+    const { container } = render(<SubtitleBody {...props({ entries: [exchange('a', rows)] })} />);
+    const line = container.querySelector('.subtitle-stream__line--source')!;
+    expect([...line.querySelectorAll('.text-tentative')].map((span) => span.textContent)).toEqual([' is great.', ' Three']);
+    expect(line.textContent).toBe('One. Two is great. Three');
+  });
+
+  it('greys only what is not yet played, and draws a piece without stableEnd as today', () => {
+    const open: Row = { ...row('s1', 0, 0, 'Hello wor'), final: false, stableEnd: 6 };
+    const a = render(<SubtitleBody {...props({ entries: [exchange('a', [open])], lit: new Map([['s1', 8]]) })} />);
+    expect(a.container.querySelector('.karaoke-played')?.textContent).toBe('Hello wo');
+    expect(a.container.querySelector('.text-tentative')?.textContent).toBe('r');
+    const b = render(<SubtitleBody {...props()} />);
+    expect(b.container.querySelector('.subtitle-stream__line--source .text-tentative')).toBeNull();
+    expect(b.container.querySelector('.subtitle-stream__line--source p')?.innerHTML).toBe('<span class="subtitle-stream__item" data-segment="s1"><span>Hello.</span></span>');
   });
 
   it('highlights a segment that arrives after the first draw, once, and not the ones already there', () => {
@@ -111,7 +140,7 @@ describe('SubtitleBody — compact', () => {
 
 describe('SubtitleBody — expanded', () => {
   it("draws the panel's list with the subtitle's filters and no replay", () => {
-    const { container } = render(<SubtitleBody {...props({ compact: false, filters: { speaker: 'translation', participant: 'both' } })} />);
+    const { container } = render(<SubtitleBody {...props({ view: 'expanded', filters: { speaker: 'translation', participant: 'both' } })} />);
     expect(container.querySelector('.subtitle-stream.expanded')).not.toBeNull();
     expect([...container.querySelectorAll('.conversation-row .row-text')].map((el) => el.textContent)).toEqual(['こんにちは。']);
     expect(container.querySelector('.row-play-btn')).toBeNull();
@@ -119,7 +148,7 @@ describe('SubtitleBody — expanded', () => {
 
   // #652: a long turn is one row; uncapped, its translation outgrows the window and pushes the source row out.
   it("caps each row at a share of the list's height, never under two lines, and pins its tail; the text is one inline flow", async () => {
-    const { container } = render(<SubtitleBody {...props({ compact: false })} />);
+    const { container } = render(<SubtitleBody {...props({ view: 'expanded' })} />);
     const text = container.querySelector('.conversation-row .row-text');
     expect(text?.children).toHaveLength(1);
     expect(text?.firstElementChild?.className).toBe('row-text__flow');
@@ -157,11 +186,11 @@ describe('SubtitleBody — expanded', () => {
 describe('SubtitleBody — a transient notice (#481)', () => {
   const transient: Entry = { kind: 'notice', id: 'n', leg: 'speaker', severity: 'info', message: 'Now using the microphone "USB Mic".', at: 10_000, lifetime: 'transient' };
 
-  it.each([true, false])('shows it, then leaves it out once its time is up (compact: %s)', (compact) => {
+  it.each(['compact', 'expanded', 'focus'] as const)('shows it, then leaves it out once its time is up (%s)', (view) => {
     vi.useFakeTimers();
     vi.setSystemTime(10_000);
     try {
-      const { container } = render(<SubtitleBody {...props({ compact, entries: [transient] })} />);
+      const { container } = render(<SubtitleBody {...props({ view, entries: [transient] })} />);
       expect(container.textContent).toContain('Now using the microphone');
       act(() => { vi.advanceTimersByTime(TRANSIENT_NOTICE_MS); });
       expect(container.textContent).not.toContain('Now using the microphone');
@@ -184,5 +213,24 @@ describe('SubtitleBody — compact, people', () => {
     const marks = [...container.querySelectorAll('.subtitle-stream__line--translation .subtitle-stream__person')];
     expect(marks.map((m) => [m.textContent, m.getAttribute('aria-label')])).toEqual([['1', 'Speaker 1'], ['2', 'Speaker 2']]);
     expect(container.querySelectorAll('.subtitle-stream__person')).toHaveLength(4);
+  });
+});
+
+describe('SubtitleBody — focus', () => {
+  // PR review: Detailed offers a notice's action (a TTS slot's Settings, say); Focus drew the words only.
+  it("offers a notice's action, as Detailed does", () => {
+    const notice: Entry = { kind: 'notice', id: 'n1', leg: 'speaker', severity: 'error', message: 'No voice', at: 9 };
+    const run = vi.fn();
+    const { getByRole } = render(<SubtitleBody {...props({ view: 'focus', entries: [notice], noticeAction: () => ({ label: 'Open settings', run }) })} />);
+    fireEvent.click(getByRole('button', { name: 'Open settings' }));
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws the Focus captions with the settings it is given, and no stream class of the other views', () => {
+    const { container } = render(<SubtitleBody {...props({ view: 'focus', focus: { ...FOCUS_DEFAULTS.subtitle, lines: 1, size: 40 } })} />);
+    expect(container.querySelector('.subtitle-stream.focus')).not.toBeNull();
+    expect(container.querySelectorAll('.focus-cap .focus-ex')).toHaveLength(1);
+    expect((container.querySelector('.focus-cap') as HTMLElement).style.getPropertyValue('--focus-size')).toBe('40px');
+    expect(container.querySelector('.conversation-row, .subtitle-stream__line')).toBeNull();
   });
 });

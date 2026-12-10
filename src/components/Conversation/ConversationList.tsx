@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useRef, type CSSProperties, type ReactNode } from 'react';
+import { memo, useCallback, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Play, User, Users, VolumeX } from 'lucide-react';
 import type { Ear } from '../MainPanel/useFaceToFace';
@@ -6,14 +6,19 @@ import type { LegName, SegmentId } from '../../lib/conversation/types';
 import type { DisplayItem, NoticeEntry } from '../../lib/view/filter';
 import { personShade } from '../../lib/view/people';
 import { readingLanguage } from '../../lib/reading/languages';
-import type { ReadingLanguage, RubyPiece } from '../../lib/reading/types';
+import type { ReadingLanguage } from '../../lib/reading/types';
 import { useReading } from '../../lib/reading/useReading';
+import { formatClock } from '../../lib/view/focus';
+import { RubyText } from './RubyText';
+import { PlainText } from './PlainText';
+import { settledChars } from '../../lib/view/stable';
 import { SystemRow, type NoticeAction } from './SystemRow';
 import { useFollowLatest } from './useFollowLatest';
 import { FollowDock } from './FollowDock';
 import '../MainPanel/MainPanel.scss';
 import '../MainPanel/ConversationRow.scss';
 import '../../styles/karaoke.scss';
+import '../../styles/tentative.scss';
 import type { Tone } from '../../lib/view/tone';
 
 export type { NoticeAction } from './SystemRow';
@@ -83,11 +88,6 @@ function earTagOf(item: RowItem, ears: Readonly<Partial<Record<LegName, Ear | 'c
   const other = ears[otherLeg(item.leg)];
   if (spokenAbroad(item) && other) return other;
   return own ? 'muted' : null;
-}
-
-function formatTime(ts: number): string {
-  const d = new Date(ts);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 export function ConversationList({
@@ -205,6 +205,8 @@ const RowBubble = memo(function RowBubble({ item, upTo, replaySlot, canReplay, r
   const text = row.text.trim();
   const lead = row.text.length - row.text.trimStart().length;
   const played = upTo === undefined ? 0 : Math.min(text.length, Math.max(0, upTo - row.start - lead));
+  // Settled characters of the trimmed text; a row with no stableEnd is settled whole.
+  const stable = settledChars(row, lead, text.length);
   const pieces = useReading(text, readingLang, holdTail);
   const segmentId = row.segmentId;
   // The tint marks only the row that holds the karaoke boundary — not every
@@ -229,7 +231,7 @@ const RowBubble = memo(function RowBubble({ item, upTo, replaySlot, canReplay, r
           </div>
           <div className="row-name">
             <span className="row-name-text">{scopeName}</span>
-            <span className="row-time">{formatTime(item.t)}</span>
+            <span className="row-time">{formatClock(item.t)}</span>
           </div>
         </div>
       )}
@@ -240,20 +242,13 @@ const RowBubble = memo(function RowBubble({ item, upTo, replaySlot, canReplay, r
         {!compact && (
           <span className={`lang-badge ${isTranslation ? 'tr' : 'src'} source-${leg}`}>{lang.toUpperCase()}</span>
         )}
-        <span className={`row-text ${isTranslation ? 'tr' : 'src'}`}>
+        <span className={`row-text ${isTranslation ? 'tr' : 'src'}`} dir="auto">
           {/* One inline flow, so a surface can lay the row out as a box and pin its tail (the subtitle list, #652). */}
           <span className="row-text__flow">
             {pieces ? (
-              <RubyText pieces={pieces} played={played} />
-            ) : played <= 0 ? (
-              <span>{text}</span>
-            ) : played >= text.length ? (
-              <span className="karaoke-played">{text}</span>
+              <RubyText pieces={pieces} played={played} stable={stable} />
             ) : (
-              <>
-                <span className="karaoke-played">{text.slice(0, played)}</span>
-                <span>{text.slice(played)}</span>
-              </>
+              <PlainText text={text} played={played} stable={stable} />
             )}
           </span>
         </span>
@@ -294,35 +289,3 @@ const RowBubble = memo(function RowBubble({ item, upTo, replaySlot, canReplay, r
     </div>
   );
 });
-
-/**
- * The row's text as ruby pieces (spec 2026-10-15 §4). Karaoke: plain text splits
- * at the played offset; a piece with a reading counts as played once wholly
- * spoken, so a reading is never cut. Offsets are UTF-16, as `played` is.
- */
-function RubyText({ pieces, played }: { pieces: RubyPiece[]; played: number }) {
-  let offset = 0;
-  return (
-    <>
-      {pieces.map((piece, i) => {
-        const start = offset;
-        const end = (offset += piece.text.length);
-        if (piece.reading === undefined) {
-          if (played <= start) return <Fragment key={i}>{piece.text}</Fragment>;
-          if (played >= end) return <span key={i} className="karaoke-played">{piece.text}</span>;
-          let cut = played - start;
-          // Never between the halves of a surrogate pair.
-          if (cut > 0 && cut < piece.text.length && /[\udc00-\udfff]/.test(piece.text[cut])) cut -= 1;
-          return (
-            <Fragment key={i}>
-              {cut > 0 && <span className="karaoke-played">{piece.text.slice(0, cut)}</span>}
-              {piece.text.slice(cut)}
-            </Fragment>
-          );
-        }
-        const ruby = <ruby>{piece.text}<rt aria-hidden="true">{piece.reading}</rt></ruby>;
-        return played >= end ? <span key={i} className="karaoke-played">{ruby}</span> : <Fragment key={i}>{ruby}</Fragment>;
-      })}
-    </>
-  );
-}

@@ -79,16 +79,17 @@ export function carriedTogether(option: Pick<ProviderCaps, 'joint' | 'translates
  * this device with Bing and Edge is a run on three; an id the catalog does not know is a host of its own.
  */
 export function severalHosts(stages: StageIds): boolean {
-  return new Set(RUN_STAGES.map((stage) => caps(stages[stage])?.host ?? stages[stage])).size > 1;
+  const ids = RUN_STAGES.map((stage) => stages[stage]).filter((id): id is string => id !== null);
+  return new Set(ids.map((id) => caps(id)?.host ?? id)).size > 1;
 }
 
 /**
  * Whether these stages are a provider's own line-up: each names an option that serves it, and that option's host is
- * the provider; for `local_inference` alone it is also Bing or Edge (its free line-up: this device with Bing and
- * Edge). For any other provider, the provider alone.
+ * the provider; for an engine on this computer it is also Bing or Edge (its free line-up: the engine with Bing and
+ * Edge, `freeLineUp`). For any other provider, the provider alone.
  */
 export function belongsTo(stages: Pick<LineUp, RunStage>, provider: string): boolean {
-  const hosts = new Set<string>(provider === 'local_inference' ? RUN_STAGES.map((stage) => caps(hostDefaults(provider)[stage]!)?.host ?? provider) : [provider]);
+  const hosts = new Set<string>(isLocalEngine(provider) ? RUN_STAGES.map((stage) => caps(freeLineUp(provider)[stage]!)?.host ?? provider) : [provider]);
   return RUN_STAGES.every((stage) => {
     const option = optionFor(stages, stage);
     return option !== undefined && hosts.has(option.host);
@@ -96,7 +97,7 @@ export function belongsTo(stages: Pick<LineUp, RunStage>, provider: string): boo
 }
 
 /** One provider's id on every run stage. */
-export function allStagesBy(id: string): StageIds {
+export function allStagesBy(id: string): Record<RunStage, string> {
   return { transcription: id, translation: id, speech: id };
 }
 
@@ -106,9 +107,11 @@ export function allStagesBy(id: string): StageIds {
  * otherwise the id of the provider that runs meanwhile (`providerId`) on every stage: a line-up only shown beside
  * another provider names nothing about the run.
  */
-export function stageIdsFor(lineUp: Pick<LineUp, RunStage> | null, stored: boolean, providerId: string): StageIds {
+export function stageIdsFor(lineUp: Pick<LineUp, RunStage | 'transcriptionOnly'> | null, stored: boolean, providerId: string): StageIds {
   if (!stored || lineUp === null) return allStagesBy(providerId);
   const { transcription, translation, speech } = lineUp;
+  // Translate off: only the transcriber runs, whatever the other two stages were left at.
+  if (lineUp.transcriptionOnly && transcription !== null) return { transcription, translation: null, speech: null };
   // A stored line-up that runs names every stage; one that leaves a stage out does not start.
   if (transcription === null || translation === null || speech === null) return allStagesBy(providerId);
   return { transcription, translation, speech };
@@ -116,6 +119,20 @@ export function stageIdsFor(lineUp: Pick<LineUp, RunStage> | null, stored: boole
 
 /** This device's line-up: its recognition, Bing's translation and Edge's voice, free and with no account. */
 const ON_THIS_DEVICE: Pick<LineUp, RunStage> = { transcription: 'local_inference', translation: 'bing', speech: 'edge' };
+
+/** The engines that recognise on this computer: the WASM/WebGPU one and the native one. */
+type LocalEngine = 'local_inference' | 'local_native';
+const isLocalEngine = (id: string): id is LocalEngine => id === 'local_inference' || id === 'local_native';
+
+/**
+ * An engine's free line-up: its recognition, Bing's translation and Edge's voice. The WASM/WebGPU engine's is its
+ * host's defaults; the native engine's is what the wizard's no-key path sets up where that engine is offered, since
+ * the WASM/WebGPU one is no longer updated there (owner, 2026-12-09). Choosing the native engine on a stage still
+ * brings its own defaults (`hostDefaults`).
+ */
+export function freeLineUp(engine: LocalEngine): Pick<LineUp, RunStage> {
+  return { ...ON_THIS_DEVICE, transcription: engine };
+}
 
 /**
  * The line-up a host runs when nothing finer is chosen. A host that serves only some stages (a text model, which only

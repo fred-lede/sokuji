@@ -6,14 +6,14 @@
 // windows the category list first, then one category at a time.
 import React, { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, Lock, Search } from 'lucide-react';
+import { ALargeSmall, AudioLines, BookA, ChevronLeft, HardDrive, History, KeyRound, Lock, Search, Settings, type LucideIcon } from 'lucide-react';
 import { useSessionLocked } from '../../app/useRun';
 import useSettingsStore, { useNavigateToSettings, useSettingsNavigationTarget } from '../../stores/settingsStore';
 import { isExtension } from '../../utils/environment';
-import { CATEGORIES, GROUPS, filterCategories, targetToCategory, type Category, type CategoryId } from './categories';
-import { LineUpCategory } from './LineUpCategory';
+import { CATEGORIES, filterCategories, targetToCategory, type Category, type CategoryId } from './categories';
+import { SessionAudioCategory } from './SessionAudioCategory';
 import { AccountsCategory } from './AccountsCategory';
-import { AudioCategory, ModelsCategory } from './DeviceCategories';
+import { ModelsCategory } from './DeviceCategories';
 import { DisplayCategory } from './DisplayCategory';
 import { GeneralCategory } from './GeneralCategory';
 import { HistoryCategory } from './HistoryCategory';
@@ -33,11 +33,10 @@ export type CategoryBodies = Partial<Record<CategoryId, ComponentType<CategoryBo
 
 /** Each category's body; a category without one shows its title only. */
 export const CATEGORY_BODIES: CategoryBodies = {
-  lineup: LineUpCategory,
+  lineup: SessionAudioCategory,
   words: WordsCategory,
   accounts: AccountsCategory,
   models: ModelsCategory,
-  audio: AudioCategory,
   display: DisplayCategory,
   history: HistoryCategory,
   general: GeneralCategory,
@@ -45,17 +44,24 @@ export const CATEGORY_BODIES: CategoryBodies = {
 
 
 const TITLES: Record<CategoryId, string> = {
-  lineup: 'Languages and line-up', words: 'Word list and background', accounts: 'Accounts and keys', models: 'Local models and storage',
-  audio: 'Audio', display: 'Display', history: 'History and notes', general: 'General',
+  lineup: 'Session and audio', words: 'Word list and background', accounts: 'Accounts and keys', models: 'Local models and storage',
+  display: 'Display', history: 'History and notes', general: 'General',
+};
+/** `$nav-icon` in SettingsPage.scss: the lock note under a title is indented past an icon this wide. */
+const NAV_ICON_SIZE = 16;
+/**
+ * Each category's icon in the list, one that tells the category apart on its own (a list of icons alone, folded, may use
+ * them later). History and General use the title bar's History and Settings icons; Display, the font size buttons' A.
+ */
+const ICONS: Record<CategoryId, LucideIcon> = {
+  lineup: AudioLines, words: BookA, accounts: KeyRound, models: HardDrive, display: ALargeSmall, history: History, general: Settings,
 };
 /** The line under a category's title (the mock's): what the category is for. Categories without one show none. */
 const INTROS: Partial<Record<CategoryId, string>> = {
-  accounts: 'Accounts and keys: each service is filled in once. Once it is, what it can do is chosen in "Languages and line-up".',
+  accounts: 'Accounts and keys: each service is filled in once. Once it is, what it can do is chosen in "Session and audio".',
   models: 'Every model downloaded to this computer is managed here: the ones sessions use, the helpers, and imported voices.',
-  audio: 'Microphone, speech and the other side\'s audio. Everything except "Translation the other side hears" can be changed during a session.',
   display: 'The same values as the buttons above the conversation and on the caption bar: change them on either side, and they apply at once. The main window and caption mode each keep their own.',
 };
-const GROUP_TITLES: Record<string, string> = { session: 'Session', providers: 'Providers and models', devices: 'Devices and display', data: 'Data', app: 'App' };
 
 /** A dialog inside a hidden panel must not block this page's Escape: panels stay mounted and hide with display:none. */
 const isVisibleDialogOpen = (): boolean => {
@@ -104,7 +110,7 @@ export function SettingsPage({ onClose, bodies = CATEGORY_BODIES }: { onClose():
   useEffect(() => {
     if (!target) return;
     const run = ++navigationRun.current;
-    const { category, anchor } = targetToCategory(target);
+    const { category, anchor, fallback } = targetToCategory(target);
     setOpenState(category);
     setOpenedBy(target);
     if (!anchor) {
@@ -114,7 +120,11 @@ export function SettingsPage({ onClose, bodies = CATEGORY_BODIES }: { onClose():
     let highlightTimer: ReturnType<typeof setTimeout> | undefined;
     let highlighted: HTMLElement | null = null;
     const scrollTimer = setTimeout(() => {
-      const element = document.getElementById(`${anchor}-section`);
+      // The participant source's picker is not in the extension or with no sources: its section is shown instead.
+      // A line-up stage that shares a card with another has no id of its own: its card lists it in `data-stages`.
+      const element = document.getElementById(`${anchor}-section`)
+        ?? (anchor.startsWith('lineup-') ? document.querySelector<HTMLElement>(`[data-stages~="${anchor.slice('lineup-'.length)}"]`) : null)
+        ?? (fallback ? document.getElementById(`${fallback}-section`) : null);
       if (!element) {
         navigateToSettings(null);
         return;
@@ -180,22 +190,21 @@ export function SettingsPage({ onClose, bodies = CATEGORY_BODIES }: { onClose():
           onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.preventDefault(); setQuery(''); } }}
           placeholder={t('settingsPage.search', 'Search settings')} aria-label={t('settingsPage.search', 'Search settings')} />
       </label>
-      {GROUPS.map((group) => {
-        const items = listed.filter((c) => c.group === group);
-        if (!items.length) return null;
-        return (
-          <div className="settings-page__group" key={group}>
-            <h3>{t(`settingsPage.groups.${group}`, GROUP_TITLES[group])}</h3>
-            {items.map((c) => (
+      {/* One level: the categories in their agreed order, no group headings (owner, 2026-12-09). */}
+      {listed.length > 0 && (
+        <div className="settings-page__group">
+          {listed.map((c) => {
+            const Icon = ICONS[c.id];
+            return (
               <button key={c.id} type="button" data-category={c.id} className={`settings-page__item${c.id === current ? ' is-current' : ''}`}
                 aria-current={c.id === current ? 'page' : undefined} onClick={() => setOpen(c.id)}>
-                <span>{title(c)}</span>
+                <span className="settings-page__item-name"><Icon size={NAV_ICON_SIZE} aria-hidden="true" />{title(c)}</span>
                 {locked && <small>{c.lockedInSession !== 'open' && <Lock size={10} aria-hidden="true" />} {lockNote(c)}</small>}
               </button>
-            ))}
-          </div>
-        );
-      })}
+            );
+          })}
+        </div>
+      )}
     </>
   );
 

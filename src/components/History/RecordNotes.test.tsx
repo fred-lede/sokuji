@@ -55,6 +55,21 @@ describe("a record's notes", () => {
     expect(screen.getByText('Risk')).toBeInTheDocument();
   });
 
+  // The notes are in their own language, not always the interface's (#937): an English title in an Arabic interface
+  // must keep its question mark at its end. Each piece of the notes' own text takes its direction from itself.
+  it("gives each piece of the notes' own text its own direction: title, overview, topics, summaries, points and names", () => {
+    render(<RecordNotes {...props()} />);
+    const own = (text: string) => screen.getByText(text).getAttribute('dir');
+    expect(own('Supplier sync')).toBe('auto');
+    expect(own('Delivery and packaging.')).toBe('auto');
+    expect(own('Delivery')).toBe('auto');
+    expect(own('The date.')).toBe('auto');
+    expect(own('Ships next Tuesday')).toBe('auto');
+    expect(own('Soku G → Sokuji')).toBe('auto');
+    // The interface's own words around them keep the interface's direction.
+    expect(screen.getByText('Decision').closest('[dir="auto"]')).toBeNull();
+  });
+
   // Text models, part C: History says who wrote the notes, where the version keeps it.
   it('says which service wrote the notes, with which model; a version from before says nothing of it', () => {
     const by = (service: string, model: string): HistoryNotes => ({ ...complete, writtenBy: { kind: 'sokuji', promptVersion: 1, model, service } });
@@ -310,7 +325,7 @@ describe("a record's notes", () => {
     ]), latest: { ...complete, id: 9, state: 'failed', failure: 'notes:no-service', body: null } });
     render(<RecordNotes {...p} />);
     expect(screen.getByRole('heading', { name: 'Supplier sync' })).toBeInTheDocument();
-    expect(screen.getByText('The latest attempt could not be written: No notes service is set up. Choose one in Languages and line-up and add its key.')).toBeInTheDocument();
+    expect(screen.getByText('The latest attempt could not be written: No notes service is set up. Choose one in Session and audio and add its key.')).toBeInTheDocument();
   });
 
   // A newer attempt stopped (the app quit while writing, or Stop) is said above the notes kept, as a failed
@@ -381,8 +396,8 @@ describe("a record's notes", () => {
     cleanup();
     useSettingsStore.setState({ settingsNavigationTarget: null });
     render(<RecordNotes {...props({ notes: failed('notes:no-model') })} />);
-    expect(screen.getByText('The notes could not be written: No notes model is chosen. Choose one on the Notes card of Languages and line-up.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Open Languages and line-up' }));
+    expect(screen.getByText('The notes could not be written: No notes model is chosen. Choose one on the Notes card of Session and audio.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Session and audio' }));
     expect(useSettingsStore.getState().settingsNavigationTarget).toBe('lineup');
   });
 

@@ -201,9 +201,10 @@ The codebase supports both Electron desktop app and Chrome/Edge browser extensio
      The app pins one in root `package.json`'s `nativeVersion` and `scripts/native-archives.json` (sha256 per SKU,
      copied from the release's `manifest.json`); a build fails on a mismatch. Order: native tag first → refresh
      `native-archives.json` and `nativeVersion` in one commit → app release. There is no separate engine
-     version. Current native version is 1.3.0 (ABI 2; 1.3.0 adds the Node-API addon and the app archives, the engines are 1.2.0's): ggml 0.25.3, transcribe.cpp 0.2.4, llama.cpp v0.5.0,
-     audio.cpp 0.8.2-audio8-perf-hotfix; transcribe.cpp 0.2.4 turns PnC/ITN `DEFAULT` on for sensevoice/canary, so
-     those two output cased, punctuated text by default (upstream #157). Windows native files ship unsigned
+     version. The current native version, its engine pins and what each release changed are at the end of
+     `native/README.md` (1.7.0, ABI 3: ggml 1.1.1, transcribe.cpp 0.6.0, llama.cpp v1.1.0, audio.cpp 0.9.6).
+     transcribe.cpp turns PnC/ITN `DEFAULT` on for sensevoice/canary since 0.2.4, so those two output cased,
+     punctuated text by default (upstream #157). Windows native files ship unsigned
      (owner decision 2026-11-26; the SignPath steps in `native-build.yml` stay off until
      `SIGNPATH_NATIVE_CONFIGURATION_SLUG` is set).
    - **Dev loop**: `native/ci/build.sh <none|vulkan|metal> <plat tag>` (`.ps1` on Windows)
@@ -506,7 +507,7 @@ waits for deletion after kizuna-ai-lab/sokuji#578's live test.
 
 The native stack has three rosters, all in `electron/engine/catalog/` (`asr.ts`, `translate.ts`, `tts.ts`): ASR cards
 (`ASR_MODELS`, one `_tc_row(...)` each), translation cards (`TRANSLATE_MODELS`,
-`_llm_translate_row(...)` plus `_GGUF_SOURCES`) and TTS cards (`TTS_MODELS`, `_tts_gguf_row(...)`).
+`llmTranslateRow(...)` plus `GGUF_SOURCES`) and TTS cards (`TTS_MODELS`, `_tts_gguf_row(...)`).
 Every card carries a `graph_family`, the key the op-coverage gate looks up in the recordings
 baked from `native/src/ops/<stage>-<family>.ops`. For TTS it is the audio.cpp family name. For
 ASR it is what `sk_asr_caps.arch` reports, i.e. the GGUF's `general.architecture` — read it with
@@ -514,7 +515,7 @@ ASR it is what `sk_asr_caps.arch` reports, i.e. the GGUF's `general.architecture
 name (four differ: `cohere_asr`, `granite_speech`, `granite_speech_nar`, `granite_speech5_ctc`
 — directory `granite5_ctc`). For translation it is
 llama.cpp's `general.architecture` (`qwen2`, `qwen3`, `qwen35`, `gemma3`, `llama`,
-`hunyuan-dense`). A recording is per (stage, family), not per card; a missing ASR or translation
+`hunyuan-dense`, `lfm2`). A recording is per (stage, family), not per card; a missing ASR or translation
 recording is a pass-through, and only the `tts` stage ever refuses a rung
 (`planner._ABORTS_ON_UNSUPPORTED`). Model names and rung ids cross the wire as plain strings:
 none of the cases below touches a locale, a renderer enum or `wire_schema.json`. Byte counts in
@@ -548,11 +549,11 @@ never copy that); nothing re-checks them at runtime, so a wrong number is what t
    marked incompatible. Nothing else in the renderer enumerates ASR cards.
 
 **An ASR architecture new to Sokuji**: first check that the pinned transcribe.cpp registers it
-(`ls native/build/cpu/_deps/transcribe-src/src/arch/`; at 0.2.4 `medasr` (HF-gated) and
-`sortformer` (a diarization arch, not ASR) are compiled in but have no card). Otherwise it is a
+(`ls native/build/cpu/_deps/transcribe-src/src/arch/`; some compiled-in archs have no card, e.g. `sortformer`, a
+diarization arch, not ASR). Otherwise it is a
 pin bump first: `GIT_TAG` and `SOKUJI_TRANSCRIBE_VERSION` in `native/cmake/upstreams.cmake`, the
-anchors in `native/patches/transcribe.cpp.json`, the `transcribe=0.2.4` literal in
-`native/tests/test_common.cpp` and `ev["transcribe"] == "0.2.4"` in
+anchors in `native/patches/transcribe.cpp.json`, the `transcribe=<version>` literal in
+`native/tests/test_common.cpp` and `ev["transcribe"] == "<version>"` in
 `native/python/tests/test_sokuji_native.py`, then `native/README.md` "Bumping a pin" end to end
 and a `native-v` release. Then the card as above. An op recording is optional for ASR
 (diagnostics only): `record_ops … asr <arch> …` on the CPU record tree (`-DSOKUJI_RECORD_OPS=ON`,
@@ -564,15 +565,41 @@ ONE commit with its `CASES[]` row in `native/tests/test_ops_coverage.cpp`, the e
 the gate; with the env var unset the row is silently SKIPPED, so the CI env var is what gives it
 teeth).
 
-**A translation model** — catalog only: add the two `(card_id, quant) -> (repo, exact filename)`
-pairs to `_GGUF_SOURCES` FIRST (`_gguf_artifact` indexes them at import), then the
-`_llm_translate_row(...)` with `family` (the card's `prompt_family`) from
-`translate_backend.STRATEGIES` (`qwen` for any ChatML template, `hunyuan`, `gemma`), the
-thinking flags (`disable_thinking` for `<think>` models, `append_no_think` only for plain
-Qwen3), `arch=`, and renumber `sort_order`; bump
-`test_translate_row_count_and_no_opus`. Context is fixed at 4096 (`translate_load` is called
-with `n_ctx=0`); a model that needs more is a new card field, not a catalog edit. A recording
-(`translate-<arch>.ops`, flash_attn on and off merged) is optional; only `qwen3` has one.
+**A translation model** — catalog only (TypeScript names; this case is rewritten for the port). In
+`electron/engine/catalog/translate.ts`: add each `'<card_id>|<quant>': [repo, exact filename]` to `GGUF_SOURCES`
+FIRST (`ggufArtifact` throws on a missing pair at import), then one `llmTranslateRow(...)` in `TRANSLATE_MODELS`, in
+`sortOrder` order (renumber the rows after it):
+- `family` — a key of `STRATEGIES` in `electron/engine/translate/strategies.ts`: `qwen` for any ChatML template
+  (EuroLLM, Index-Translate), `hunyuan` for the 7B Hunyuan cards, `hunyuan-1.8b` for the 1.8B ones (llama.cpp's
+  formatter takes their template for the VL one and drops the assistant turn, so the strategy renders it and calls
+  `complete()`), `gemma` (TranslateGemma), `plamo` (PLaMo 3 Translate's tag format), `lfm2-enjp` (LFM2 EN↔JA's fixed
+  system line). A model whose template llama.cpp cannot render, or that needs a fixed input format, gets a new
+  strategy, not a catalog flag; prefer rendering the prompt yourself (`complete()`) to trusting the formatter's
+  template detection.
+- the thinking flags: `disableThinking` for `<think>` models (Qwen3.5, Index-Translate), `appendNoThink` only for
+  plain Qwen3.
+- `arch` — llama.cpp's `general.architecture` (`(await readHeader(path)).architecture`, `ggufHeader.ts`).
+- `altQuant` — `null` for a model published in one quant only.
+- `languages` — the model's own list in the app's codes when it is narrower than the picker
+  (`getLocalInferenceLanguages()`); `['multi']` otherwise. The renderer offers the card for a pair only when both
+  languages are in it, in either direction.
+- `license` — for anything but a permissive licence (`LFM_LICENSE`, … in `ttsOverrides.ts`; `PLAMO_LICENSE` in
+  `translate.ts`); the consent dialog gates the download on it, quoting `notice` verbatim. A licence that requires a line
+  in the user interface ("Built with PLaMo") sets `credit`, shown verbatim on the card.
+
+A strategy that ignores the app's prompt (`honoursCustomPrompt: false`) needs its card id in `TEMPLATE_OWNS_PROMPT`
+(`src/lib/local-inference/native/nativeCatalog.ts`), or the settings offer a prompt box whose text is dropped;
+`catalog.test.ts` "the renderer knows which cards ignore a custom prompt" checks the two agree. Then in
+`catalog.test.ts`: the card id in `POST_PORT_TRANSLATE`, any change to a ported card in `TRANSLATE_SINCE_PORT` (and in
+`characterization.test.ts` when it changes a plan's config), the row count, the sort-order list, and a pinned test of
+the row. Context is fixed at 4096 (`translateLoad` is called without `nCtx`); a model that needs more is a new card
+field, not a catalog edit. A recording (`translate-<arch>.ops`, flash_attn on and off merged) is optional; only `qwen3`
+has one.
+
+Run the opt-in real-model check after adding a card AND after any llama.cpp bump — a chat-template change only shows
+up there: cache the card's default GGUF, then
+`SOKUJI_RUN_TRANSLATE_MODEL=1 SOKUJI_NATIVE_DIR=$PWD/resources/native npx vitest run electron/engine/translate/engine.test.ts`
+(every cached card, en↔ja on the default prompt; uncached cards skip).
 
 **A TTS family** — native + sidecar, needs a `native-v` release and a real GPU box. Fix the card
 id first: the test model lives at `~/.cache/sokuji-native-tests/tts/<card-id>/` (one GGUF) and

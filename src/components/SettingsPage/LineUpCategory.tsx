@@ -1,6 +1,6 @@
 // src/components/SettingsPage/LineUpCategory.tsx
 //
-// "Languages and line-up": the language pair, the speech mode, and one row per
+// The Line-up tab of "Session and audio": the speech mode, and one row per
 // stage choosing the provider that serves it (Plan 4's line-up). Which model or
 // setting a provider uses is that provider's own options, folded under the rows.
 // On the desktop a fourth card chooses who writes the notes: Kizuna AI (signed
@@ -10,7 +10,7 @@
 import { useWordList } from '../../lib/words/list';
 import { modelTakesWords, wordServiceOf, wordsFor } from '../../lib/words/forService';
 import { effectiveGeminiModel } from '../../providers/gemini/settings';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AudioLines, ChevronDown, ChevronRight, Link2, ListX } from 'lucide-react';
 import { useAnalytics } from '../../lib/analytics';
@@ -28,21 +28,20 @@ import {
 import { perHour, useNotesPricing } from '../../lib/notes/notesPricing';
 import { RUN_STAGES, type LineUp, type RunStage, type StageName } from '../../lib/lineup/types';
 import { presentProviders } from '../../providers/registry';
-import { lineUpChangedEvent, useLineUpStore, useStoredLocalStages } from '../../stores/lineUpStore';
+import { providerNameKey } from '../../providers/nameKey';
+import { useStagesToNative } from '../../lib/lineup/useStagesToNative';
+import { lineUpChangedEvent, useLineUpStore, useStoredLocalStages, useTranscriptionOnly } from '../../stores/lineUpStore';
 import { useModelStatuses, useModelStore } from '../../stores/modelStore';
 import { useNativeModelStatuses, useNativeModelStore } from '../../stores/nativeModelStore';
 import { ALL_LOCAL_STAGES } from '../../lib/lineup/localStages';
 import { useProviderStore } from '../../stores/providerStore';
 import { useMode } from '../../stores/audioStore';
-import { useEngineSlotTarget, useNavigateToSettings, useSetEngineSlotTarget, useSetTextOnly, useSettingsNavigationTarget, useTextOnly } from '../../stores/settingsStore';
+import { useEngineSlotTarget, useNavigateToSettings, useSetEngineSlotTarget, useSettingsNavigationTarget } from '../../stores/settingsStore';
 import { supportsBaseSelect } from '../../utils/supportsBaseSelect';
 import { isElectron } from '../../utils/environment';
 import { getManifestEntry } from '../../lib/local-inference/modelManifest';
 import { directionKey, type Selections, type Stage } from '../../lib/local-inference/selection/types';
-import { ProviderLanguages } from '../providers/ProviderLanguages';
-import type { ReceiveChoice } from '../providers/LanguagePairSection';
-import { useHearingRows } from '../MainPanel/useHearingRows';
-import { AudioModeSwitch } from './AudioModeSwitch';
+import { useReceiveChoices } from './SessionSentence';
 import { ProviderEngine, ProviderOwnSettings, ProviderTurnDetectionControls } from '../providers/ProviderOwnSettings';
 import { ProviderOption, optionText, useOptionModel, type ProviderOptionModel } from '../providers/ProviderOption';
 import { KizunaOpenAIIcon } from '../Icons/ProviderIcons';
@@ -54,6 +53,8 @@ import { LocalVoices } from './LocalVoices';
 import { providerTarget } from './accountRows';
 import { targetToCategory } from './categories';
 import type { AnyProvider } from '../../lib/provider/types';
+import { transcribesAlone } from '../../lib/plan/transcribesAlone';
+import { credentialsMissing, listedFor } from './listedFor';
 import type { CategoryBodyProps } from './SettingsPage';
 
 const STAGE_TITLES: Record<RunStage, string> = { transcription: 'Transcription', translation: 'Translation', speech: 'Speech' };
@@ -106,22 +107,6 @@ function stageNamed(code: string | undefined, params: Readonly<Record<string, st
   return null;
 }
 
-/**
- * Whether a provider's key or sign-in is in place, as far as this page can tell without a check. A field that may
- * be left empty (a compatible service's key) is not missing; a compatible service's address is said as such.
- */
-function credentialsMissing(p: AnyProvider | undefined, signedIn: boolean): 'key' | 'sign-in' | 'address' | null {
-  if (!p) return null;
-  if (p.kind === 'managed') return signedIn ? null : 'sign-in';
-  if (p.kind !== 'own-key') return null;
-  const entry = useProviderStore.getState().entries[p.id];
-  // Nothing stored yet: the fields of the provider's defaults, so a compatible service not yet set up needs an address.
-  const fields = p.credentials.fields((entry?.settings ?? p.settings.defaults) as never);
-  const missing = fields.find((f) => !f.optional && String(entry?.credentials[f.key] ?? '').trim() === '');
-  if (!missing) return null;
-  return missing.key === 'baseUrl' ? 'address' : 'key';
-}
-
 export function LineUpCategory({ locked }: CategoryBodyProps) {
   const wordEntries = useWordList((s) => s.entries);
   const wordBackground = useWordList((s) => s.background);
@@ -135,8 +120,9 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
   const providers = useMemo(() => presentProviders(), []);
   const auth = useAuthContext();
   const mode = useMode();
-  const textOnly = useTextOnly();
   const lineUp = useLineUpStore((s) => s.lineUp);
+  // Translate is off (the drawing's switch, spec §8): the session only transcribes (owner, 2026-12-08).
+  const transcriptionOnly = useTranscriptionOnly();
   const entries = useProviderStore((s) => s.entries);
   // What a local card says is read from this device's models: drawn again when a download finishes or is deleted.
   const wasmStatuses = useModelStatuses();
@@ -166,13 +152,12 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
   const readiness = useProviderStore((s) => s.readiness);
   const target = useSettingsNavigationTarget();
   const navigateToSettings = useNavigateToSettings();
-  // Who hears and who reads (owner, 2026-11-18, design 1): the sentence's words are the audio page's two switches, by
-  // the same rules (useHearingRows); the speech stage is used only while a running leg is read aloud.
-  const hearing = useHearingRows(locked);
+  // The sentence above the tabs (SessionSentence) says who hears and who reads; the speech stage is used only while a
+  // running leg is read aloud.
+  const { hearing, theirs, mine } = useReceiveChoices(locked);
   // The sentence shows once the plan is ready, its providers' entries loaded (ProviderLanguages); until then nothing points to it.
   const plan = usePlan();
   const sentenceShown = plan.state === 'ready';
-  const setTextOnly = useSetTextOnly();
   // A line-up that cannot run is never silent: the composer's refusal of it, or what its plan cannot do for the
   // pair and the legs a start would open, in the start gate's words. The hook follows everything it is read from:
   // the plan, a provider's pair, the mode and who hears.
@@ -222,15 +207,26 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
     return undefined;
   };
 
+  // A list offers what can be used (owner, 2026-12-08): a service that needs the user's own key and has none, and a
+  // compatible service with no address, are left out, and the list ends with where the others come from. KizunaAI is
+  // always offered, first. The current choice stays, with what it needs: the select shows the chosen option as it was
+  // when chosen, so an option that lost its note once chosen would still show it there. "Current" is a choice on any
+  // stage of the line-up: Soniox chosen to transcribe is still offered to translate.
+  const isCurrent = (id: string) => Boolean(lineUp) && RUN_STAGES.some((s) => lineUp![s] === id);
+  const listed = (p: AnyProvider) => listedFor(p, { signedIn: auth.signedIn, loaded: Boolean(entries[p.id]), current: isCurrent(p.id) });
+  /** The list's last line, where something was left out: no choice, it says where the rest come from. */
+  const moreAfterSetup: ProviderOptionModel = { id: '', name: t('settingsPage.lineup.moreAfterSetup', 'Other services appear here once set up in Accounts and keys.'), footer: true };
+
   const optionsFor = (stage: RunStage): ProviderOptionModel[] => {
-    return providers.filter((p) => caps(p.id)?.stages.includes(stage))
+    // Transcribing only, the transcription list offers the services that can transcribe on their own, and the current
+    // choice whatever it is (an older or imported line-up): it stays selected and says so on its card (spec §8.3).
+    const aloneOnly = transcriptionOnly && stage === 'transcription';
+    const serving = providers.filter((p) => caps(p.id)?.stages.includes(stage) && (!aloneOnly || transcribesAlone(p) || lineUp?.transcription === p.id));
+    const offered = serving.filter(listed);
+    const options = offered
       .map((p) => {
         const id = p.id;
         const m = model(id, p);
-        // A service not set up yet stays a choice (owner, 2026-11-22): it says what it needs, its card leads to where
-        // that is set up, and Start waits for it. Hiding it would hide what the app offers from a user with no keys yet.
-        // The current choice says so too: the select shows the chosen option as it was when chosen, so an option that
-        // lost its note once chosen would still show it there.
         const needs = needsText(credentialsMissing(p, auth.signedIn));
         if (needs) m.needs = needs;
         // The current choice is never held back: it is shown, and can be left.
@@ -241,12 +237,14 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
         if (refused) m.blocked = shortReason(refused.refusal.refused) ?? noticeText(t, refusalNotice(refused.refusal, refused.lineUp, providers));
         return m;
       });
+    return offered.length < serving.length ? [...options, moreAfterSetup] : options;
   };
 
   // The notes card: Kizuna AI wherever the hosted services are; OpenAI; Gemini's text model and a compatible service
-  // where the desktop app offers them (text models, part C). One not set up yet is a choice too, saying what it needs
-  // (owner, 2026-11-22), as on the other stages. It always names one (owner, 2026-11-17: no "None"): with none
-  // stored, the default; whether notes are written is the switches' call in History and notes.
+  // where the desktop app offers them (text models, part C). As on the other stages, one that cannot be used yet (no
+  // key, no address) is left out unless it is the current choice, which says what it needs (owner, 2026-12-08). It
+  // always names one (owner, 2026-11-17: no "None"): with none stored, the default; whether notes are written is the
+  // switches' call in History and notes.
   const openAi = providers.find((p) => p.id === 'openai');
   const keyedAmong = (ids: readonly string[]) => ids.some((id) => {
     const p = providers.find((x) => x.id === id);
@@ -290,17 +288,20 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
     const needs = needsText(missing);
     return needs ? { needs } : {};
   };
+  // The current choice stays; so does a service with what it needs (its entries loaded: until then it lacks its key).
+  const listedNote = (o: (typeof ownKeyNotes)[number]) => notesService === o.id || (o.offered && o.missing === null);
   const notesOptions: ProviderOptionModel[] = [
     ...(kizunaOffered || kizunaChosen ? [{
       id: KIZUNA_NOTES, name: 'Kizuna AI', icon: KizunaOpenAIIcon,
       description: t('settingsPage.lineup.notesKizunaLine', 'OpenAI writes the notes through Kizuna AI, paid from your balance.'),
       ...notesNeeds(kizunaOffered && !auth.signedIn ? 'sign-in' : null),
     }] : []),
-    ...ownKeyNotes.filter((o) => o.offered || notesService === o.id).map((o) => ({
+    ...ownKeyNotes.filter((o) => listedNote(o)).map((o) => ({
       id: o.id, name: o.name, icon: providers.find((p) => p.id === notesProviderOf(o.id))?.icon ?? (o.id === OPENAI_NOTES ? openAi?.icon : undefined),
       description: o.line,
       ...notesNeeds(o.missing),
     })),
+    ...(ownKeyNotes.some((o) => o.offered && !listedNote(o)) ? [moreAfterSetup] : []),
   ];
   const notesName = ownKeyNotes.find((o) => o.id === notesService)?.name ?? notesService;
   const [notesOpen, setNotesOpen] = useState(false);
@@ -331,6 +332,37 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
     // A one-shot target that opened this page is spent once something is chosen here.
     if (target) navigateToSettings(null);
   };
+
+  // Where the native engine is offered the WASM/WebGPU engine is no longer updated (owner, 2026-12-09): while a stage
+  // the switch can move is on it, one notice at the top of the line-up says so, and its button moves each such stage
+  // to the native engine as choosing it in that stage's card would, counted the same. Nothing is downloaded: the cards
+  // then say what the native engine still needs, and lead to it. During a session it waits, as the choices do.
+  const toNative = useStagesToNative();
+  const [switching, setSwitching] = useState(false);
+  const switchToNative = async () => {
+    setSwitching(true);
+    try {
+      // In the line-up's order; a stage an earlier choice already moved is not chosen again.
+      for (const stage of toNative) {
+        if (useLineUpStore.getState().lineUp?.[stage] === 'local_inference') await choose(stage, 'local_native');
+      }
+    } finally {
+      setSwitching(false);
+    }
+  };
+  const nativeName = t('providers.local_native.name', 'This device (Native)');
+  const localEngineNotice = toNative.length > 0 && (
+    <div className="lineup-local-engine" id="lineup-local-engine-section">
+      <p className="lineup-local-engine__text">
+        {t('settingsPage.lineup.localEngine.notice', '{{old}} is no longer updated. {{native}} is faster and can use more recognition models.', {
+          old: t(providerNameKey('local_inference'), 'This device (WASM/WebGPU)'), native: nativeName,
+        })}
+      </p>
+      <button type="button" className="lineup-local-engine__switch" disabled={locked || switching} onClick={() => void switchToNative()}>
+        {t('settingsPage.lineup.localEngine.switch', 'Switch to {{native}}', { native: nativeName })}
+      </button>
+    </div>
+  );
 
   // Each card's options (mock v19): the host serving the card's stage, and the stages that host serves. A provider
   // with no options (Bing) declares none (`settingsStages`), and its card has no fold.
@@ -502,6 +534,7 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
     const text = language ? t('settingsPage.lineup.state.languageNotSpoken', 'Unsupported language')
       : code === 'lineup_not_offered' ? t('settingsPage.lineup.state.notAvailable', 'Not available here')
       : code && CANNOT_COMBINE.has(code) ? t('settingsPage.lineup.state.cannotCombine', "Can't be combined")
+      : code === 'lineup_not_transcribing_alone' ? t('settingsPage.lineup.state.notTranscribingAlone', 'This service cannot transcribe on its own.')
       : undefined;
     return text === undefined ? undefined : <em className="lineup-stage__state">{text}</em>;
   };
@@ -549,34 +582,6 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
     return Boolean(id) && chosen?.translation.modelId === id && getManifestEntry(id!)?.asrEngine === 'granite-speech';
   })();
 
-  // Why a hear-or-read word cannot be changed now: the Audio page's reasons, by useHearingRows' rules.
-  const lockedByRun = () => t('audioPanel.rowLockedByRun', 'Fixed for this session; stop it to change.');
-  const serviceRule = (): string | null => {
-    if (hearing.speech === 'always') return t('audioPanel.otherHearsAlwaysSpeaks', 'This service always speaks.');
-    if (hearing.speech === 'never') return t('audioPanel.otherHearsNeverSpeaks', 'This service never speaks.');
-    return null;
-  };
-  const theirsBlocked = (): string | null => {
-    if (locked) return lockedByRun();
-    return serviceRule();
-  };
-  const mineBlocked = (): string | null => {
-    if (hearing.themLocked) return lockedByRun();
-    if (!hearing.participantOffered) return t('audioPanel.iHearNotOffered', "This service does not speak the other side's translation.");
-    if (hearing.recaptured) return t('audioPanel.blockedWholeSystem', 'All system sound is being captured: these playback options are off, so the translation is not translated again.');
-    return serviceRule();
-  };
-  const theirs: ReceiveChoice = {
-    hears: hearing.otherOn,
-    onChange: (hears) => { if (hears !== hearing.otherOn) setTextOnly(!hears); },
-    blocked: theirsBlocked(),
-  };
-  const mine: ReceiveChoice = {
-    hears: hearing.themOn,
-    onChange: (hears) => { if (hears !== hearing.themOn) hearing.toggleThem(); },
-    blocked: mineBlocked(),
-  };
-  const openAudio = (side: 'theirs' | 'mine') => navigateToSettings(side === 'mine' ? 'speech-i-hear' : 'speech-other-hears');
   // Speech is used this time when a running leg is read aloud; idle, its stage says why and, when a word above can
   // still be switched to hearing, how.
   const speechIdle = !((hearing.myLegRuns && hearing.otherOn) || (hearing.theirLegRuns && hearing.themOn));
@@ -590,20 +595,13 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
 
   return (
     <div className="lineup-category">
-      <AudioModeSwitch locked={locked} />
-      <ProviderLanguages
-        providers={providers}
-        disabled={locked}
-        sentence={{ mode, textOnly }}
-        heading={false}
-        receive={{ theirs, mine, onOpenAudio: openAudio }}
-      />
       <SpeechSection locked={locked} />
       <div className="config-section lineup-section" id="lineup-section">
         <h3 className="settings-subhead">
           <span>{t('settingsPage.lineup.title', 'Line-up')}</span>
           <small>{t('settingsPage.lineup.hint', 'Which service does each stage')}</small>
         </h3>
+        {localEngineNotice}
         {cards.map((stages) => {
           const first = stages[0];
           const id = lineUp?.[first] ?? '';
@@ -618,8 +616,10 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
           const partable = joint && !option?.joint;
           const titleOf = (stage: RunStage) => t(`settingsPage.lineup.stages.${stage}`, STAGE_TITLES[stage]);
           const title = joint ? [titleOf(first), ...stages.slice(1).map(stageName)].join(t('settingsPage.lineup.and', ' and ')) : titleOf(first);
-          // The speech stage, not used this time (nothing a running leg says is read aloud).
-          const idle = (stage: RunStage) => stage === 'speech' && speechIdle;
+          // Transcribing only, translation and speech are not used; the speech stage is also not used when nothing a
+          // running leg says is read aloud.
+          const notUsed = (stage: RunStage) => transcriptionOnly && stage !== 'transcription';
+          const idle = (stage: RunStage) => notUsed(stage) || (stage === 'speech' && speechIdle);
           // Why the line-up cannot run a session now, on the card of the stage it is about.
           // On the speech card, first: that the voice changed with the last choice.
           const refusalLine = (stage: RunStage) => (
@@ -629,6 +629,9 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
               {refusal?.stage === stage && <p className="lineup-stage__refusal" role="status">{noticeText(t, refusal)}</p>}
             </>
           );
+          // A stage is one row, as on the General page (owner, 2026-12-09): its name and state on the left, the service
+          // chosen for it on the right. Where the window is narrow the row falls back to one under the other (the stylesheet).
+          const row = (left: ReactNode, choice: ReactNode) => <div className="lineup-stage__row">{left}{choice}</div>;
           const head = (stage: RunStage) => (
             <div className="lineup-stage__head">
               <span className="lineup-stage__name">{titleOf(stage)}</span>
@@ -637,11 +640,13 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
                 : stateTag(id, { stage }))}
             </div>
           );
-          // Idle: why the line-up cannot run, and why speech is not used; no options (the choice stays for next time).
+          // Idle: why the line-up cannot run, and why the stage is not used; no options (the choice stays for next time).
           const idleBody = (stage: RunStage) => (
             <>
               {refusalLine(stage)}
-              {speechUnusedNote}
+              {notUsed(stage)
+                ? <p className="lineup-stage__unused"><span>{t('settingsPage.lineup.onlyTranscribes', 'This session only transcribes. Turn Translate back on above to translate.')}</span></p>
+                : speechUnusedNote}
             </>
           );
           // What one stage of the card says about itself, then its own options. Speech not used this time: why, and
@@ -720,8 +725,10 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
             // choice on top, then a part per stage, each with its name and state and its own options under them (the
             // options are not merged). Stages that merely use the same provider keep their own cards.
             // The card holding the transcription is the `lineup-transcription` target: what importing a recording needs.
+            // `data-stages` lets a target name any stage of a shared card: `lineup-translation` finds the card holding it.
+            // Each stage's part of a shared card is `lineup-<stage>-part`, where the drawing's stage names go.
             <div className={`lineup-stage${joint || partners.length > 0 ? ' is-joint' : ''}`} key={stages.join('+')}
-              id={stages.includes('transcription') ? 'lineup-transcription-section' : undefined}>
+              id={`lineup-${first}-section`} data-stages={stages.join(' ')}>
               {joint ? (
                 <>
                   <p className="lineup-stage__joint">
@@ -730,21 +737,20 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
                       ? t('settingsPage.lineup.partableCard', '{{stages}} go over one connection. Another service can do the translation: choose it below.', { stages: title })
                       : t('settingsPage.lineup.jointCard', '{{stages}} go over one connection; they change together.', { stages: title })}
                   </p>
-                  {!partable && select}
+                  {/* The one choice of stages that change together, named for all of them. */}
+                  {!partable && row(<div className="lineup-stage__head"><span className="lineup-stage__name">{title}</span></div>, select)}
                   {partnersLine}
                   {stages.map((stage) => (
-                    <div className="lineup-stage__part" key={stage}>
-                      {head(stage)}
+                    <div className="lineup-stage__part" key={stage} id={`lineup-${stage}-part-section`}>
                       {/* A stage that can be given to another service keeps a choice of its own in the shared card. */}
-                      {partable && (stage === first ? select : selectFor(stage, titleOf(stage)))}
+                      {partable ? row(head(stage), stage === first ? select : selectFor(stage, titleOf(stage))) : head(stage)}
                       {stageBody(stage)}
                     </div>
                   ))}
                 </>
               ) : (
                 <>
-                  {head(first)}
-                  {select}
+                  {row(head(first), select)}
                   {partnersLine}
                   {stageBody(first)}
                 </>
@@ -754,20 +760,23 @@ export function LineUpCategory({ locked }: CategoryBodyProps) {
         })}
         {isElectron() && (
           <div className="lineup-stage" id="lineup-notes-section">
-            <div className="lineup-stage__head">
-              <span className="lineup-stage__name">{t('settingsPage.lineup.stages.summarisation', 'Notes')}</span>
-              {kizunaChosen
-                ? kizunaNotesState.ok
-                  ? <em className="lineup-stage__state is-ready">{kizunaNotesState.text}</em>
-                  : <button type="button" className="lineup-stage__state lineup-stage__state--link" onClick={() => navigateToSettings('user-account')}>{kizunaNotesState.text}</button>
-                : stateTag(notesProvider?.id ?? notesService, { readiness: notesReadiness, target: notesService })}
+            {/* One row, as the other stages (owner, 2026-12-09). */}
+            <div className="lineup-stage__row">
+              <div className="lineup-stage__head">
+                <span className="lineup-stage__name">{t('settingsPage.lineup.stages.summarisation', 'Notes')}</span>
+                {kizunaChosen
+                  ? kizunaNotesState.ok
+                    ? <em className="lineup-stage__state is-ready">{kizunaNotesState.text}</em>
+                    : <button type="button" className="lineup-stage__state lineup-stage__state--link" onClick={() => navigateToSettings('user-account')}>{kizunaNotesState.text}</button>
+                  : stateTag(notesProvider?.id ?? notesService, { readiness: notesReadiness, target: notesService })}
+              </div>
+              {/* Drawn like the other stages' choices (owner, 2026-11-17): an icon, the name, a line about writing notes. */}
+              <select key={`notes:${notesOptions.find((m) => m.id === notesService)?.needs ?? ''}`} className="select-dropdown provider-select" value={notesService} disabled={locked} aria-label={t('settingsPage.lineup.stages.summarisation', 'Notes')}
+                onChange={(e) => void chooseNotes(e.target.value)}>
+                {rich && <button type="button"><selectedcontent /></button>}
+                {notesOptions.map((m) => <ProviderOption key={m.id} model={m} rich={rich} />)}
+              </select>
             </div>
-            {/* Drawn like the other stages' choices (owner, 2026-11-17): an icon, the name, a line about writing notes. */}
-            <select key={`notes:${notesOptions.find((m) => m.id === notesService)?.needs ?? ''}`} className="select-dropdown provider-select" value={notesService} disabled={locked} aria-label={t('settingsPage.lineup.stages.summarisation', 'Notes')}
-              onChange={(e) => void chooseNotes(e.target.value)}>
-              {rich && <button type="button"><selectedcontent /></button>}
-              {notesOptions.map((m) => <ProviderOption key={m.id} model={m} rich={rich} />)}
-            </select>
             {/* Kizuna AI's prices where Kizuna AI writes the notes, not under OpenAI's own key (the owner, 2026-11-17). */}
             {kizunaChosen && auth.signedIn && notesPricing && (
               <p className="lineup-stage__joint">{t('settingsPage.lineup.notesKizunaPrice', 'Kizuna AI estimates: live notes about {{live}} an hour, notes after a session about {{after}} an hour, paid from the balance that pays for your sessions.', { live: perHour(notesPricing.liveUsdPerHour), after: perHour(notesPricing.afterSessionUsdPerHour) })}</p>

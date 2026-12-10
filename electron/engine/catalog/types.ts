@@ -42,6 +42,12 @@ export function deployment(
   };
 }
 
+/** What a rung downloads: its file (`estBytes`, 0 when unknown) plus the companions loaded with it, the rung's own and
+ *  the card's (a TTS card's `extraFiles`). */
+export function rungDownloadBytes(rung: Deployment, cardExtras: ReadonlyArray<readonly [string, number]> = []): number {
+  return (rung.estBytes ?? 0) + [...rung.extraFiles, ...cardExtras].reduce((sum, [, size]) => sum + size, 0);
+}
+
 /** The shape every card shares. */
 export interface ModelBase {
   readonly id: string;
@@ -121,6 +127,8 @@ export interface License {
   readonly requiresConsent: boolean;
   /** The author's own legal text the consent dialog quotes verbatim (Kyutai's prohibited-use notice); absent = none. */
   readonly notice?: string;
+  /** A line the licence requires in the user interface, shown verbatim on the model card ("Built with PLaMo"); absent = none. */
+  readonly credit?: string;
 }
 
 export function license(opts: Omit<License, 'requiresConsent'> & { requiresConsent?: boolean }): License {

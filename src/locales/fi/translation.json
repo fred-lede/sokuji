@@ -175,7 +175,7 @@
     "vadPreSpeechPadDurationTooltip": "Säilyttää äänen juuri ennen kuin puhe havaitaan, jotta lauseen ensimmäinen äänne ei leikkaudu pois. Suuremmat arvot välittävät tunnistukseen myös enemmän ennen puhetta olevaa kohinaa.",
     "smartTurn": "Älykäs",
     "smartTurnCheckAfter": "Tarkistusviive",
-    "smartTurnCheckAfterTooltip": "Kuinka pitkä tauon on oltava, ennen kuin Smart Turn tarkistaa, oletko lopettanut puhumisen. Jos olet, segmentti päättyy heti eikä odota enimmäisodotusta.",
+    "smartTurnCheckAfterTooltip": "Kuinka pitkä tauon on oltava, ennen kuin Smart Turn tarkistaa, oletko lopettanut puhumisen. Jos olet, segmentti päättyy heti eikä odota enimmäisodotusta. Pienemmät arvot päättävät segmentit nopeammin, mutta katkaisevat myös useammin lauseen keskellä olevista tauoista.",
     "smartTurnThreshold": "Vuoron päättymisen kynnys",
     "smartTurnThresholdTooltip": "Kuinka varma Smart Turnin on oltava siitä, että olet lopettanut, ennen kuin se päättää segmentin. Pienemmät arvot päättävät useampia segmenttejä aiemmin, mutta katkaisevat myös useammin lauseen keskellä olevista tauoista.",
     "smartTurnMaxWait": "Enimmäisodotus",
@@ -403,6 +403,9 @@
     "virtualMicTabs": "Virtuaalimikrofoni · kokouksen välilehti",
     "lockedByMode": "Ei käytettävissä tilassa \"{{mode}}\". Asetuksesi säilyy.",
     "rowLockedByRun": "Lukittu tälle istunnolle; muuta pysäyttämällä se.",
+    "onlyTranscribes": "Tämä istunto vain litteroi.",
+    "translateNotFaceToFace": "Ei käytettävissä kasvokkain: mikään pelkästään litteroiva palvelu ei vielä tue sitä.",
+    "translateNeedsTranscriber": "Tämä palvelu kääntää heti yhdistettyään, joten se ei voi vain litteroida. Valitse litterointipalvelu, joka osaa sen.",
     "realVoiceVolume": "Alkuperäisen äänen äänenvoimakkuus",
     "mutualExclusivityNotice": "Äänikonfliktit",
     "mutualExclusivityParticipantTitle": "Toisen ääntä ei voi ottaa käyttöön",
@@ -529,11 +532,11 @@
   "providers": {
     "kizunaai_soniox": {
       "name": "KizunaAI",
-      "description": "60 kieltä, 3600 kieliparia · kloonaa oma äänesi"
+      "description": "60 kieltä, 3600 kieliparia · kloonaa oma äänesi · tunnistaa puhumani kielen (kun vain minun puoleni käännetään) · ei malleja ajettavaksi tällä tietokoneella"
     },
     "kizunaai_qwen": {
       "name": "KizunaAI",
-      "description": "60 kieltä (29 puhuttuna) · jaa näyttösi, niin nimet ja termit osuvat oikein"
+      "description": "60 kieltä (29 puhuttuna) · jaa näyttösi, niin nimet ja termit osuvat oikein · äänen kloonaus · ei malleja ajettavaksi tällä tietokoneella"
     },
     "openai": {
       "name": "OpenAI Realtime",
@@ -602,6 +605,8 @@
     "local_inference": {
       "name": "Tämä laite",
       "nameWithNative": "Tämä laite (WASM/WebGPU)",
+      "retiring": "Ei enää päivitetä",
+      "retiringHint": "Ei enää päivitetä. Vaihda kohdassa ”Istunto ja ääni” vaihtoehtoon ”{{native}}”.",
       "description": "Toimii, kun mallit on ladattu tälle tietokoneelle; ensimmäisellä kerralla on ladattava useita gigatavuja.",
       "modelAsr": "ASR",
       "modelTranslation": "MT",
@@ -636,7 +641,8 @@
     "openai_compatible": {
       "name": "OpenAI-yhteensopiva palvelu",
       "description": "OpenRouter, DeepSeek, Ollama ja muut, antamassasi osoitteessa"
-    }
+    },
+    "oneStop": "Kaikki yhdestä paikasta · ei avainta"
   },
   "logsPanel": {
     "autoScrollOn": "Automaattivieritys päällä",
@@ -689,9 +695,7 @@
     "clearConversation": "Tyhjennä keskustelu",
     "decreaseFontSize": "Pienennä fonttikokoa",
     "increaseFontSize": "Suurenna fonttikokoa",
-    "compactView": "Kompakti näkymä",
     "displaySettings": "Näyttöasetukset",
-    "expandedView": "Laaja näkymä",
     "displayMode": {
       "speaker": "Minä",
       "participant": "Toinen",
@@ -770,6 +774,48 @@
     "clickToCancel": "Napsauta peruuttaaksesi",
     "whatIHear": "Mitä kuulen",
     "audioSettings": "Ääniasetukset"
+  },
+  "displayView": {
+    "cycle": "Näkymä: {{view}} (vaihda näkymään {{next}} napsauttamalla)",
+    "menu": "Näkymä",
+    "expanded": "Tarkka",
+    "compact": "Kompakti",
+    "focus": "Fokus"
+  },
+  "focusView": {
+    "bigColor": "Iso teksti",
+    "smallColor": "Pieni teksti",
+    "smallScale": "Pienen tekstin koko",
+    "autoColour": "Auto (ison tekstin väri, himmeämpi)",
+    "header": "Nimi ja aika",
+    "headers": {
+      "label": "Yksi rivi",
+      "avatar": "Profiilikuvalla",
+      "time": "Vain aika",
+      "none": "Piilotettu"
+    },
+    "emphasisRow": "Iso teksti näyttää",
+    "emphasis": {
+      "translation": "Käännös",
+      "source": "Alkuperäinen"
+    },
+    "size": "Ison tekstin koko",
+    "smaller": "Pienennä isoa tekstiä",
+    "larger": "Suurenna isoa tekstiä",
+    "weight": "Ison tekstin paksuus",
+    "weights": {
+      "regular": "Normaali",
+      "medium": "Keskivahva",
+      "bold": "Lihavoitu"
+    },
+    "dimMine": "Himmennä omat puheenvuorot",
+    "lines": "Näytettävät lauseet",
+    "alignRow": "Tasaus",
+    "align": {
+      "center": "Keskitetty",
+      "start": "Vasen"
+    },
+    "fadeOlder": "Himmennä vanhemmat lauseet"
   },
   "modePicker": {
     "modeYou": "Minä",
@@ -1010,7 +1056,7 @@
       "summary": "{{count}} ladattu, yhteensä {{size}}",
       "import": "Tuo malli tiedostoista",
       "sessionTitle": "Istunnon mallit (”Tämä laite” -palvelu)",
-      "sessionHint": "Vaiheet, joille on valittu ”Tämä laite” kohdassa ”Kielet ja kokoonpano”, käyttävät tänne ladattuja malleja.",
+      "sessionHint": "Vaiheet, joille on valittu ”Tämä laite” kohdassa ”Istunto ja ääni”, käyttävät tänne ladattuja malleja.",
       "otherLanguages": "Muiden kielten mallit ({{count}})",
       "helpersTitle": "Apumallit",
       "helpersHint": "Pieniä malleja, jotka eivät kuulu mihinkään yksittäiseen vaiheeseen.",
@@ -1035,16 +1081,18 @@
       "tabNone": "Malleja ei ladattu",
       "tabs": "Moottori",
       "toHelpers": "Apumallit",
-      "downloadedChoose": "Ladattu. Valitse se kohdassa ”Kielet ja kokoonpano”, jotta voit käyttää sitä istunnossa.",
+      "downloadedChoose": "Ladattu. Valitse se kohdassa ”Istunto ja ääni”, jotta voit käyttää sitä istunnossa.",
       "goChoose": "Valitse",
       "dismiss": "Hylkää",
-      "webgpuHintNamed": "Toimii sovelluksen omassa ikkunassa ja käyttää näytönohjainta, jos sellainen on. Vaiheet, jotka on asetettu kohtaan ”{{provider}}” kohdassa ”Kielet ja kokoonpano”, käyttävät tänne ladattuja malleja.",
+      "webgpuHintNamed": "Toimii sovelluksen omassa ikkunassa ja käyttää näytönohjainta, jos sellainen on. Vaiheet, jotka on asetettu kohtaan ”{{provider}}” kohdassa ”Istunto ja ääni”, käyttävät tänne ladattuja malleja.",
       "otherDirection": "Näytetään kielten {{from}} → {{to}} mallit, eli suunta, josta tulit.",
       "showDirection": "Näytä {{from}} → {{to}}"
     },
     "streaming": "Suoratoisto",
     "clonesVoices": "Kloonaa ääniä",
     "cloneOnly": "Vain mallit, jotka voivat kloonata äänen",
+    "liveText": "Näytä teksti puhuessa",
+    "liveTextHelp": "Suorittaa tunnistuksen uudelleen puheen aikana, jotta teksti ja käännökset näkyvät aiemmin. Käyttää enemmän GPU:ta tai CPU:ta.",
     "faster": "Nopeampi",
     "gradeNone": "Tarkkuutta ({{language}}) ei ole mitattu",
     "speedNone": "Nopeutta ei ole mitattu",
@@ -1189,8 +1237,6 @@
       "stop": "Lopeta istunto",
       "fontDecrease": "Pienennä fonttia",
       "fontIncrease": "Suurenna fonttia",
-      "expand": "Laaja näkymä",
-      "compact": "Kompakti näkymä",
       "clear": "Tyhjennä keskustelu",
       "settings": "Tekstitysasetukset",
       "alwaysOnTop": "Aina päällimmäisenä",
@@ -1539,7 +1585,7 @@
     },
     "lineup": {
       "title": "Kokoonpano, joka otetaan käyttöön",
-      "later": "Voit vaihtaa jokaisen vaiheen myöhemmin kohdassa Asetukset → Kielet ja kokoonpano."
+      "later": "Voit vaihtaa jokaisen vaiheen myöhemmin kohdassa Asetukset → Istunto ja ääni."
     }
   },
   "tour": {
@@ -1641,6 +1687,8 @@
     "lineup_source_not_fixed": "Palvelun {{provider}} on tiedettävä puhuttu kieli. Valitse se asetuksen ”Automaattinen tunnistus” sijaan tai valitse toinen käännöspalvelu.",
     "lineup_pair_not_translated": "{{provider}} ei käännä suuntaa {{source}} → {{target}}. Valitse muut kielet tai toinen käännöspalvelu.",
     "lineup_face_to_face_apart": "”Kasvokkain” tarvitsee yhden palvelun, joka sekä litteroi että kääntää. Valitse {{provider}} myös käännökseen tai aseta ”Missä toinen on” arvoon ”Kokouksessa”.",
+    "lineup_not_transcribing_alone": "”Käännös” on pois päältä (vain litterointi), eikä {{provider}} voi litteroida yksin. Valitse litterointiin toinen palvelu tai kytke ”Käännös” takaisin päälle.",
+    "lineup_face_to_face_transcribing_only": "Pelkkä litterointi ei ole käytettävissä kasvokkain. Kytke ”Käännös” takaisin päälle tai anna toisen osapuolen liittyä kokouksesta.",
     "session_in_use": "Toinen ikkuna tai laite käyttää tätä tiliä. Lopeta istunto siellä, tai jos Sokuji sulkeutui juuri odottamatta, yritä uudelleen minuutin kuluttua.",
     "previous_session_ending": "Edellinen istuntosi on vielä päättymässä. Yritä uudelleen minuutin kuluttua.",
     "app_capture_lost_using_system_audio": "Sovelluksen kaappaus pysähtyi, joten nyt käännetään kaikki järjestelmän ääni.",
@@ -1693,7 +1741,7 @@
     "org_wallet_frozen_owner_unnamed": "Organisaation tili on keskeytetty. Ota yhteyttä Sokujin tukeen tai käytä omaa saldoasi.",
     "model_missing": "Palvelu ei tarjoa tätä mallia: {{detail}}",
     "quota": "Palvelun tilillä ei ole enää saldoa: {{detail}}",
-    "text_model_unset": "Valitse käännökselle malli tai kirjoita sen nimi kohdassa ”Kielet ja kokoonpano”.",
+    "text_model_unset": "Valitse käännökselle malli tai kirjoita sen nimi kohdassa ”Istunto ja ääni”.",
     "address_missing": "Syötä yhteensopivan palvelun osoite kohdassa ”Tilit ja avaimet” ennen aloittamista.",
     "address_invalid": "Yhteensopivan palvelun osoitetta ei voi käyttää: {{detail}}",
     "saved_to_history": "Tallennettu historiaan: voit katsoa litteroinnin ja kirjoittaa muistiinpanoja.",
@@ -1888,7 +1936,7 @@
     "partlyLocked": "Osittain lukittu istunnon ajaksi",
     "lockedLine": "Istunto on käynnissä. Kielet, kokoonpano, sanalista, mallit ja avaimet ovat lukittuina; ääntä, näkymää ja muuta voi muuttaa.",
     "categories": {
-      "lineup": "Kielet ja kokoonpano",
+      "lineup": "Istunto ja ääni",
       "words": "Sanalista ja tausta",
       "accounts": "Tilit ja avaimet",
       "models": "Paikalliset mallit ja tallennustila",
@@ -1897,20 +1945,13 @@
       "history": "Historia ja muistiinpanot",
       "general": "Yleiset"
     },
-    "groups": {
-      "session": "Istunto",
-      "providers": "Palveluntarjoajat ja mallit",
-      "devices": "Laitteet ja näkymä",
-      "data": "Tiedot",
-      "app": "Sovellus"
-    },
     "words": {
-      "lineup": "kieli, kielet, puhetila, paina ja puhu, litterointi, käännös, puhe, ääni, palveluntarjoaja, malli, kokoonpano",
+      "lineup": "kieli, kielet, puhetila, paina ja puhu, litterointi, käännös, puhe, ääni, palveluntarjoaja, malli, kokoonpano, mikrofoni, kohinanvaimennus, kaiku, kaiutin, kuulokkeet, kuuntelu, läpivienti, virtuaalimikrofoni, järjestelmän ääni",
       "words": "sanalista, termit, sanasto, tausta",
       "accounts": "tili, kirjaudu, API-avain, avaimet, tunnistetiedot, saldo",
       "models": "mallit, lataus, tallennustila, poista, levy",
       "audio": "mikrofoni, kohinanvaimennus, kaiku, kaiutin, kuulokkeet, kuuntelu, läpivienti, virtuaalimikrofoni, järjestelmän ääni",
-      "display": "fontti, koko, väri, tiivis, tekstitys, kuvatekstit, esikatselu",
+      "display": "fontti, koko, väri, näkymä, tarkka, yksityiskohtainen, kompakti, tiivis, fokusnäkymä, fokus, tekstitys, kuvatekstit, esikatselu",
       "history": "historia, muistiinpanot, kansio",
       "general": "käyttöliittymän kieli, ulkoasu, teema, päivitykset, lokit, käyttöönotto, ohje, versio"
     },
@@ -1980,6 +2021,7 @@
         "keyNotVerified": "Avainta ei tarkistettu",
         "checkingKey": "Tarkistetaan avainta…",
         "notUsed": "Ei käytössä tällä kertaa",
+        "notTranscribingAlone": "Tämä palvelu ei voi litteroida yksinään.",
         "languageNotSpoken": "Kieltä ei tueta",
         "cannotCombine": "Ei voi yhdistää",
         "notAvailable": "Ei käytettävissä täällä",
@@ -1988,6 +2030,10 @@
       },
       "speechModeHint": "Milloin puheen pätkä lähtee käännettäväksi; kiinteä istunnon aikana",
       "hint": "Mikä palvelu hoitaa kunkin vaiheen",
+      "localEngine": {
+        "notice": "”{{old}}” ei enää saa päivityksiä. ”{{native}}” on nopeampi ja voi käyttää useampia tunnistusmalleja.",
+        "switch": "Vaihda: {{native}}"
+      },
       "uses": {
         "turn": "Puheen loppu",
         "key": "Näppäin",
@@ -2027,13 +2073,15 @@
       "notesNeedSignInOrChoose": "Kirjaudu sisään tai valitse tästä OpenAI, niin muistiinpanot kirjoitetaan.",
       "notesNeedSignInOrKeyAndChoose": "Kirjaudu sisään tai lisää OpenAI-avain kohdassa ”Tilit ja avaimet” ja valitse tästä OpenAI, niin muistiinpanot kirjoitetaan.",
       "speechNotUsed": "Tällä kertaa mitään ei lueta ääneen: käännös näkyy vain tekstinä.",
-      "speechHowToHear": "Jos haluat sen luettavan, valitse yllä olevasta lauseesta ”kuulla”."
+      "speechHowToHear": "Jos haluat sen luettavan, valitse yllä olevasta lauseesta ”kuulla”.",
+      "onlyTranscribes": "Tämä istunto vain litteroi. Kytke ylhäältä ”Käännös” takaisin päälle, niin käännös palaa.",
+      "moreAfterSetup": "Muut palvelut näkyvät tässä, kun ne on otettu käyttöön kohdassa ”Tilit ja avaimet”."
     },
     "display": {
       "surface": "Mikä näkymä",
       "main": "Pääikkuna",
       "captions": "Tekstitystila",
-      "compact": "Kompakti näkymä",
+      "shared": "Tarkka ja Kompakti käyttävät samoja asetuksia.",
       "fontSize": "Tekstin koko",
       "smaller": "Pienempi teksti",
       "larger": "Suurempi teksti",
@@ -2050,10 +2098,13 @@
       "empty": "Täällä ei nyt näy mitään: molemmat puolet on asetettu tilaan ”Ei mitään”."
     },
     "intro": {
-      "accounts": "Tilit ja avaimet: kukin palvelu täytetään kerran. Sen jälkeen sen tehtävät valitaan kohdassa ”Kielet ja kokoonpano”.",
+      "accounts": "Tilit ja avaimet: kukin palvelu täytetään kerran. Sen jälkeen sen tehtävät valitaan kohdassa ”Istunto ja ääni”.",
       "models": "Kaikkia tälle tietokoneelle ladattuja malleja hallitaan täällä: istuntojen malleja, apumalleja ja tuotuja ääniä.",
       "audio": "Mikrofoni, puhe ja toisen osapuolen ääni. Kaikkea paitsi ”Käännös, jonka toinen osapuoli kuulee” voi muuttaa istunnon aikana.",
       "display": "Samat arvot kuin keskustelun yläpuolen ja tekstityspalkin painikkeissa: missä tahansa muutat, ne pätevät heti. Pääikkunalla ja tekstitystilalla on omansa."
+    },
+    "flow": {
+      "changeTheirAudio": "Vaihda toisen osapuolen ääni"
     },
     "audio": {
       "micHint": "Mistä ääneni tulee sisään",
@@ -2068,8 +2119,25 @@
         "caption": "Mihin ääni kulkee. Kirkkaat viivat ovat nyt päällä, katkoviivat pois; ne seuraavat alla olevia kytkimiä.",
         "translate": "Käännös",
         "speech": "Puhe",
+        "transcribe": "Litteroi",
+        "transcribeTranslate": "Litteroi + käännös",
+        "transcribeTranslateSpeech": "Litteroi + käännös + puhe",
+        "joiner": " + ",
+        "notes": "Muistiinpanot",
+        "notInEffect": "· ei vielä voimassa",
         "ariaSteps": "Mihin ääni kulkee: sanomani käännetään ja muutetaan sitten puheeksi, joka menee virtuaalimikrofoniin toiselle osapuolelle ja soi myös minulle, kun kuuntelen; toisen osapuolen sanoma käännetään ja muutetaan sitten puheeksi, joka soi toistolaitteessani. Kun puheen kytkin on pois päältä, käännös tehdään mutta sitä ei puhuta.",
-        "goTo": "Siirry asetukseen ”{{name}}”"
+        "goTo": "Siirry asetukseen ”{{name}}”",
+        "translateTipOn": "Käännös · päällä. Pois päältä tarkoittaa vain litterointia; molemmat rivit vaihtuvat yhdessä.",
+        "translateTipOff": "Käännös · pois: tämä istunto vain litteroi.",
+        "switchOtherHears": "Toinen osapuoli kuulee",
+        "switchIHear": "Minä kuulen",
+        "switchLive": "Livenä",
+        "switchAfter": "Jälkeen",
+        "groupBoth": "Molemmat puolet",
+        "groupMine": "Mitä minä sanon",
+        "groupTheirs": "Mitä toinen osapuoli sanoo",
+        "groupNotes": "Muistiinpanot",
+        "translateHint": "Pois = vain litterointi"
       }
     },
     "general": {
@@ -2249,13 +2317,13 @@
     "saveNotesTxt": "Tallenna muistiinpanot (.txt)",
     "copyNotes": "Kopioi muistiinpanot",
     "notesFailure": {
-      "no-service": "Muistiinpanojen palvelua ei ole asetettu. Valitse se kohdassa ”Kielet ja kokoonpano” ja lisää sen avain.",
+      "no-service": "Muistiinpanojen palvelua ei ole asetettu. Valitse se kohdassa ”Istunto ja ääni” ja lisää sen avain.",
       "no-topics": "Muistiinpanomalli ei kirjoittanut yhtään aihetta.",
       "not-json": "Muistiinpanomalli ei vastannut odotetussa muodossa.",
       "no-answer": "Muistiinpanomalli ei antanut vastausta.",
       "network": "Muistiinpanojen palveluun ei saatu yhteyttä.",
       "timeout": "Muistiinpanojen palvelu ei vastannut ajoissa.",
-      "no-model": "Muistiinpanojen mallia ei ole valittu. Valitse se ”Muistiinpanot”-kortilta kohdassa ”Kielet ja kokoonpano”.",
+      "no-model": "Muistiinpanojen mallia ei ole valittu. Valitse se ”Muistiinpanot”-kortilta kohdassa ”Istunto ja ääni”.",
       "refused": "Palvelu hylkäsi pyynnön ({{status}}).",
       "sign-in": "Kirjaudu Kizuna AI:hin, jotta voit kirjoittaa muistiinpanoja sillä.",
       "unavailable": "Kizuna AI:n muistiinpanot eivät ole vielä käytettävissä.",
@@ -2348,7 +2416,7 @@
     "notesExplainKizuna": "Jokaisesta istunnosta sen lauseiden teksti, niiden numerot, kumpi osapuoli ja kuka puhuja ne sanoi sekä sanalistasi kirjoitusasut kulkevat Kizuna AI:n palvelimen kautta OpenAI:lle, joka kirjoittaa muistiinpanot. Kizuna AI ei säilytä niistä mitään. Se maksetaan saldosta, josta istuntosi maksetaan. Ei koskaan ääntä tai käännöstä.",
     "liveExplainKizuna": "Istunnon aikana 20 sekunnin välein uudet lauseet (niiden teksti, numerot ja kumpi osapuoli ja kuka puhuja ne sanoi), tähänastiset muistiinpanot ja sanalistasi kirjoitusasut kulkevat Kizuna AI:n palvelimen kautta OpenAI:lle, joka kirjoittaa muistiinpanot. Kizuna AI ei säilytä niistä mitään. Se maksetaan saldosta, josta istuntosi maksetaan. Ei koskaan ääntä tai käännöstä.",
     "notesModelKizuna": "Kizuna AI kirjoittaa muistiinpanot mallilla {{model}}.",
-    "notesModelLineUp": "Valitaan muistiinpanojen palvelun kanssa ”Muistiinpanot”-kortilla kohdassa ”Kielet ja kokoonpano”.",
+    "notesModelLineUp": "Valitaan muistiinpanojen palvelun kanssa ”Muistiinpanot”-kortilla kohdassa ”Istunto ja ääni”.",
     "copyConversation": "Kopioi keskustelu",
     "saveConversationTxt": "Tallenna keskustelu (.txt)",
     "saveConversationJson": "Tallenna keskustelu (.json)",
@@ -2516,6 +2584,12 @@
       "ios": "iPhone",
       "android": "Android",
       "both": "iPhone ja Android"
+    },
+    "localEngine": {
+      "title": "”{{old}}” ei enää saa päivityksiä",
+      "body": "Kokoonpanosi käyttää sitä. ”{{native}}” on nopeampi ja voi käyttää useampia tunnistusmalleja.",
+      "showMe": "Näytä",
+      "notNow": "Ei nyt"
     }
   }
 }
