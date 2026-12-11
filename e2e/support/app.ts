@@ -205,7 +205,7 @@ export async function launch(options: {
   return {
     app, page, userData, errors,
     // A clean quit; whatever is still there afterwards is swept by kill(), which is then a no-op for the rest.
-    close: async () => { await app.close().catch(() => undefined); await kill(); },
+    close: async () => { await Promise.race([app.close().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 5_000))]); await kill(); },
     kill,
     answerSaveDialog: (filePath) => app.evaluate(({ dialog }, chosen) => {
       dialog.showSaveDialog = (async () => (chosen === null ? { canceled: true, filePath: '' } : { canceled: false, filePath: chosen })) as typeof dialog.showSaveDialog;
