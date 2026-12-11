@@ -8,7 +8,7 @@ import '../test/env';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AsrResult } from '../backends';
 import type { Plan } from '../planner';
-import type { AsrStreamLike } from './backend';
+import type { AsrStreamLike, TranscriptStyle } from './backend';
 import { AsrEngine, AudioQueue, RING_SAMPLES, engineSeams, restoreEngineSeams, type AsrBackendLike, type AsrEvent } from './engine';
 
 /** `n` int16 samples of `value`, as the client's bytes. */
@@ -135,10 +135,13 @@ describe('offline (mark-driven) segmentation', () => {
 /** A backend whose every call waits for the test to answer or fail it; records each call's window and signal. */
 class GateBackend implements AsrBackendLike {
   readonly calls: Array<{ seconds: number; signal: AbortSignal | undefined }> = [];
+  /** Each call's transcript style, in call order. */
+  readonly styles: Array<TranscriptStyle | undefined> = [];
   private readonly gates: Array<{ resolve: (r: AsrResult) => void; reject: (e: unknown) => void }> = [];
   unloaded = false;
-  transcribe(samples: Float32Array, _language: string | null, opts?: { signal?: AbortSignal }): Promise<AsrResult> {
+  transcribe(samples: Float32Array, _language: string | null, opts?: { signal?: AbortSignal; transcriptStyle?: TranscriptStyle }): Promise<AsrResult> {
     this.calls.push({ seconds: samples.length / 16000, signal: opts?.signal });
+    this.styles.push(opts?.transcriptStyle);
     return new Promise((resolve, reject) => { this.gates.push({ resolve, reject }); });
   }
   answer(i: number, text: string): void {
@@ -163,7 +166,7 @@ const speak = (eng: AsrEngine, s: number): Promise<AsrEvent[]> => {
 };
 
 /** An engine loaded through init on a GateBackend, its clock manual (ms) and its log kept; 0.7 s of pre-roll fed. */
-const liveEngine = async (partials?: boolean) => {
+const liveEngine = async (partials?: boolean, style?: TranscriptStyle) => {
   const backend = new GateBackend();
   const clock = { ms: 0 };
   const logs: Array<[string, string]> = [];
@@ -173,7 +176,8 @@ const liveEngine = async (partials?: boolean) => {
   engineSeams.loadMeasured = async (plans) => [backend, plans[0], null, null];
   engineSeams.measureRtf = async () => null;
   const eng = new AsrEngine();
-  if (partials === undefined) await eng.init('m', '', 16000);
+  if (style !== undefined) await eng.init('m', '', 16000, 'auto', null, partials ?? false, style);
+  else if (partials === undefined) await eng.init('m', '', 16000);
   else await eng.init('m', '', 16000, 'auto', null, partials);
   await speak(eng, 1);                                       // the ring keeps the last 0.7 s
   return { eng, backend, clock, logs };
@@ -196,6 +200,39 @@ const settleTheCat = async (h: Live) => {
   await rerun(h, 0.5, 1, 'the cat sat');
   return rerun(h, 0.5, 2, 'the cat sat on');
 };
+
+describe('transcript style (offline)', () => {
+  it('every re-run and the final run with the style init was given', async () => {
+    const { eng, backend } = await liveEngine(true, 'clean');
+    expect(eng.transcriptStyle).toBe('clean');
+    await eng.mark('start');
+    void speak(eng, 0.5);
+    await tick();
+    expect(backend.calls).toHaveLength(1);
+    expect(backend.calls[0].signal).toBeInstanceOf(AbortSignal);   // the style rides with the re-run's signal
+    const end = eng.mark('end');
+    await tick();
+    backend.answer(0, 'hello');
+    await tick();
+    backend.answer(1, 'hello there');
+    expect((await end).map((m) => m.text)).toEqual(['hello there']);
+    expect(backend.styles).toEqual(['clean', 'clean']);
+  });
+
+  it('no style asks the model for its default, and a later init without one clears it', async () => {
+    const { eng, backend } = await liveEngine(false, 'verbatim');
+    await eng.init('m', '', 16000);
+    expect(eng.transcriptStyle).toBeNull();
+    eng.backend = backend;
+    await eng.mark('start');
+    void speak(eng, 1);
+    const end = eng.mark('end');
+    await tick();
+    backend.answer(0, 'hi');
+    await end;
+    expect(backend.styles).toEqual([undefined]);
+  });
+});
 
 describe('live text: re-runs during speech (offline)', () => {
   it('starts no re-run when partials is off', async () => {
@@ -1107,6 +1144,30 @@ describe('streaming', () => {
     expect(seen).toEqual(['ja', null]);
   });
 
+  it('every stream (re)open forwards the transcript style, and only when one was asked for', () => {
+    const eng = new AsrEngine();
+    const seen: unknown[][] = [];
+    eng.backend = { transcribe: async () => new AsrResult(''), openStream: (...args: unknown[]) => { seen.push(args); return quietStream(); } };
+    eng.language = 'ja';
+    eng.transcriptStyle = 'clean';
+    eng.openStream();
+    eng.transcriptStyle = null;
+    eng.openStream();
+    expect(seen).toEqual([['ja', { transcriptStyle: 'clean' }], ['ja']]);
+  });
+
+  it('initStreaming keeps the style for the stream it opens', async () => {
+    const eng = new AsrEngine();
+    const seen: unknown[][] = [];
+    eng.resolveStreamingBackend = async () => [
+      { STREAMING: true, transcribe: async () => new AsrResult(''), openStream: (...args: unknown[]) => { seen.push(args); return quietStream(); }, unload: () => {} },
+      plan('voxtral_realtime', 'vulkan', 'bfloat16'), null, null,
+    ];
+    await eng.initStreaming('voxtral-mini-4b-realtime', 'en', 24000, 'vulkan', null, 'clean');
+    expect(seen).toEqual([['en', { transcriptStyle: 'clean' }]]);
+    await eng.close();
+  });
+
   it('always-stream: a stream that died salvages its pending text and reopens', async () => {
     const dead = () => ({ ...quietStream(), aborted: true });
     const { eng, opened } = streamingEngine('always_stream', dead, { pending: 'partial words', inSpeech: true, speechSamples: 0 });
@@ -1288,5 +1349,236 @@ describe('close() racing a newer session', () => {
     await closing;
     expect(eng.backend).toBe(fresh);
     expect(eng.ringLen).toBe(1600);
+  });
+});
+
+describe('a cap cut back at a pause (end with back)', () => {
+  /** A call's samples as the client's int16 values. */
+  const values = (a: Float32Array) => Array.from(a, (v) => Math.round(v * 32768));
+  const run = (n: number, v: number) => new Array<number>(n).fill(v);
+
+  it('splits the segment: the head is transcribed, the next start opens with the tail', async () => {
+    const { eng, backend } = offlineEngine();
+    await eng.mark('start');
+    await eng.feed(pcm(16000, 1000));
+    await eng.feed(pcm(8000, 2000));
+    await eng.mark('end', 8000);
+    await eng.mark('start');
+    await eng.feed(pcm(1600, 3000));
+    await eng.mark('end');
+    expect(backend.calls).toHaveLength(2);
+    expect(values(backend.calls[0])).toEqual(run(16000, 1000));
+    expect(values(backend.calls[1])).toEqual([...run(8000, 2000), ...run(1600, 3000)]);
+  });
+
+  it("the head's startSample is unchanged, its durationMs is the head's, its recognitionTimeMs adds back", async () => {
+    const { eng } = offlineEngine();
+    engineSeams.now = () => 1000;                            // transcription takes no time
+    await eng.mark('start');
+    await eng.feed(pcm(24000, 1));
+    const head = await eng.mark('end', 8000);
+    expect(head).toMatchObject([{ type: 'result', startSample: 0, durationMs: 1000, recognitionTimeMs: 500 }]);
+    await eng.mark('start');
+    await eng.feed(pcm(1600, 1));
+    const next = await eng.mark('end');
+    expect(next).toMatchObject([{ type: 'result', startSample: 16000, durationMs: 600, recognitionTimeMs: 0 }]);
+  });
+
+  it('back at or past the segment length cuts as today', async () => {
+    for (const back of [24000, 24001]) {
+      const { eng, backend } = offlineEngine();
+      await eng.mark('start');
+      await eng.feed(pcm(24000, 1));
+      expect(await eng.mark('end', back)).toMatchObject([{ durationMs: 1500, recognitionTimeMs: expect.any(Number) }]);
+      await eng.mark('start');
+      await eng.mark('end');
+      expect(backend.calls.map((c) => c.length)).toEqual([24000]);   // no tail opened the next segment
+    }
+  });
+
+  it('back 0, negative, fractional or missing cuts as today', async () => {
+    for (const back of [0, -8000, 8000.5, undefined]) {
+      const { eng, backend } = offlineEngine();
+      await eng.mark('start');
+      await eng.feed(pcm(24000, 1));
+      await eng.mark('end', back);
+      await eng.mark('start');
+      await eng.mark('end');
+      expect(backend.calls.map((c) => c.length)).toEqual([24000]);
+    }
+  });
+
+  it('two caps in a row: every sample in exactly one segment', async () => {
+    const { eng, backend } = offlineEngine();
+    await eng.mark('start');
+    await eng.feed(pcm(16000, 1));
+    await eng.mark('end', 4000);
+    await eng.mark('start');
+    await eng.feed(pcm(16000, 2));
+    await eng.mark('end', 6000);
+    await eng.mark('start');
+    await eng.feed(pcm(1600, 3));
+    await eng.mark('end');
+    expect(backend.calls.map((c) => c.length)).toEqual([12000, 14000, 7600]);
+    expect(backend.calls.flatMap((c) => values(c))).toEqual([...run(16000, 1), ...run(16000, 2), ...run(1600, 3)]);
+  });
+
+  it('a turn that ends right after a split transcribes the tail alone', async () => {
+    const { eng, backend } = offlineEngine();
+    await eng.mark('start');
+    await eng.feed(pcm(16000, 1));
+    await eng.feed(pcm(8000, 2));
+    await eng.mark('end', 8000);
+    await eng.mark('start');
+    await eng.mark('end');
+    expect(backend.calls).toHaveLength(2);
+    expect(values(backend.calls[1])).toEqual(run(8000, 2));
+  });
+
+  it('a cancel right after a split drops the tail', async () => {
+    const { eng, backend } = offlineEngine();
+    await eng.mark('start');
+    await eng.feed(pcm(24000, 1));
+    await eng.mark('end', 8000);
+    await eng.mark('start');
+    await eng.mark('cancel');
+    await eng.mark('start');
+    await eng.mark('end');
+    expect(backend.calls.map((c) => c.length)).toEqual([16000]);
+  });
+
+  it('a streaming engine ignores back', async () => {
+    const fs = new FakeStream();
+    const eng = new AsrEngine();
+    eng.resolveStreamingBackend = async () => [{ STREAMING: true, transcribe: async () => new AsrResult(''), openStream: () => fs, unload: () => {} }, plan('voxtral_realtime', 'vulkan', 'bfloat16'), null, null];
+    await eng.initStreaming('voxtral-mini-4b-realtime', 'en', 24000, 'vulkan');
+    eng.mode = 'per_utterance';
+    await eng.mark('start');
+    eng.feedStream(pcm(16000));
+    await eng.mark('end', 8000);
+    const { sent, send } = collect();
+    await eng.driveOnce(send);
+    expect(sent.at(-1)).toMatchObject({ type: 'result', text: 'hello world' });
+    expect(fs.ended).toBe(true);
+  });
+
+  it('with live text, a split is allowed when the settled text was heard before the cut', async () => {
+    const h = await liveEngine(true);
+    await h.eng.mark('start');
+    await h.eng.mark('confirm');
+    await settleTheCat(h);                                   // open segment 2.2 s, settled text heard in 1.2 s
+    const end = h.eng.mark('end', 8000);
+    await tick();
+    expect(h.backend.calls).toHaveLength(4);
+    expect(h.backend.calls[3].seconds).toBe(1.7);
+    h.backend.answer(3, 'The cat sat.');
+    const [result] = await end;
+    expect(String(result.text).startsWith('the cat')).toBe(true);
+  });
+
+  it("with live text, a split is refused when settled text passes the cut, and the end is today's", async () => {
+    const h = await liveEngine(true);
+    await h.eng.mark('start');
+    await h.eng.mark('confirm');
+    await settleTheCat(h);
+    const end = h.eng.mark('end', 20000);                    // the cut at 0.95 s: before the settled 1.2 s
+    await tick();
+    expect(h.backend.calls[3].seconds).toBe(2.2);
+    h.backend.answer(3, 'The cat sat on.');
+    await end;
+    await h.eng.mark('start');
+    void speak(h.eng, 0.5);
+    await tick();
+    expect(h.backend.calls[4].seconds).toBe(0.5);           // fresh audio only: no tail, no pre-roll
+  });
+
+  it('the bound is inclusive', async () => {
+    for (const [back, seconds] of [[16000, 1.2], [16001, 2.2]] as const) {
+      const h = await liveEngine(true);
+      await h.eng.mark('start');
+      await h.eng.mark('confirm');
+      await settleTheCat(h);
+      const end = h.eng.mark('end', back);
+      await tick();
+      expect(h.backend.calls[3].seconds).toBe(seconds);
+      h.backend.answer(3, 'The cat.');
+      await end;
+    }
+  });
+
+  /** Does a fresh utterance start a re-run? (It is cancelled afterwards.) */
+  const startsRerun = async (h: Live): Promise<boolean> => {
+    await h.eng.mark('start');
+    const before = h.backend.calls.length;
+    void speak(h.eng, 0.5);
+    await tick();
+    const started = h.backend.calls.length > before;
+    await h.eng.mark('cancel');
+    if (started) h.backend.fail(before, Object.assign(new Error('asr_run: cancelled'), { status: -5 }));
+    await tick();
+    return started;
+  };
+
+  it('a continuation that opens with the tail does not count its slow first re-run as a strike', async () => {
+    const h = await liveEngine(true);
+    await h.eng.mark('start');
+    await h.eng.mark('confirm');
+    await rerun(h, 0.5, 0, 'one', 100);                      // a fast first re-run: no strikes
+    let n = 1;
+    for (let k = 0; k < 3; k++) {
+      const head = h.eng.mark('end', 8000);                  // a cap cut back 0.5 s
+      await tick();
+      h.backend.answer(n++, 'one');
+      await head;
+      await h.eng.mark('start');                             // the continuation opens with the tail
+      await h.eng.mark('confirm');
+      await rerun(h, 0.5, n++, 'two', 600);                  // its first window, tail included, is slow
+    }
+    const end = h.eng.mark('end');
+    await tick();
+    h.backend.answer(n, 'two');
+    await end;
+    await speak(h.eng, 1);
+    expect(await startsRerun(h)).toBe(true);                 // live text stays on for the session
+  });
+
+  it('nor when that slow first re-run is cut short by the end mark', async () => {
+    const h = await liveEngine(true);
+    let n = 0;
+    for (let k = 0; k < 3; k++) {
+      await h.eng.mark('start');
+      await speak(h.eng, 0.3);                               // no re-run yet
+      const head = h.eng.mark('end', 4000);                  // a cap cut back 0.25 s
+      await tick();
+      h.backend.answer(n++, 'one');
+      await head;
+      await h.eng.mark('start');                             // the continuation opens with the tail
+      await h.eng.mark('confirm');
+      const running = speak(h.eng, 0.5);
+      await tick();                                          // its first re-run is running
+      h.clock.ms += 600;
+      const end = h.eng.mark('end');                         // already over 0.5 s when the end comes
+      h.backend.fail(n++, Object.assign(new Error('asr_run: cancelled'), { status: -5 }));
+      await running;
+      await tick();
+      h.backend.answer(n++, 'two');
+      await end;
+    }
+    expect(await startsRerun(h)).toBe(true);
+  });
+
+  it("the next segment's first re-run covers the tail", async () => {
+    const h = await liveEngine(true);
+    await h.eng.mark('start');
+    await h.eng.mark('confirm');
+    await settleTheCat(h);
+    const end = h.eng.mark('end', 8000);
+    await tick();
+    h.backend.answer(3, 'The cat sat.');
+    await end;
+    await h.eng.mark('start');
+    void speak(h.eng, 0.5);
+    await tick();
+    expect(h.backend.calls[4].seconds).toBe(1.0);           // the 0.5 s tail + RERUN_FIRST_S
   });
 });

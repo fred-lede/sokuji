@@ -18,7 +18,7 @@ import { probe } from '../accel/probe';
 import { resolve } from '../accel/resolve';
 import { seams } from '../accel/seams';
 import type { Plan } from '../planner';
-import type { AsrStreamLike } from './backend';
+import type { AsrStreamLike, TranscriptStyle } from './backend';
 import './backend';
 import { asrModel } from '../catalog';
 import { Commit } from './commit';
@@ -86,6 +86,11 @@ interface Utterance {
   runs: number;
   /** A re-run over RERUN_STOP_S ended this utterance's re-runs. */
   stopped: boolean;
+  /**
+   * A too-slow first re-run counts a strike. Not when the segment opened with a cut-back tail: its first window is up
+   * to 3 s longer than the shortest one the strike rule judges the device by.
+   */
+  strikes: boolean;
   /** Stats: re-runs that finished (`runs` counts only those whose outcome was used), their times, and the rest. */
   finished: number;
   aborted: number;
@@ -106,8 +111,8 @@ interface Utterance {
 /** What the engine needs of a backend: the batch half, and the stream half for a streaming one. */
 export interface AsrBackendLike {
   readonly STREAMING?: boolean;
-  transcribe(samples: Float32Array, language: string | null, opts?: { signal?: AbortSignal }): Promise<AsrResult>;
-  openStream?(language: string | null): AsrStreamLike;
+  transcribe(samples: Float32Array, language: string | null, opts?: { signal?: AbortSignal; transcriptStyle?: TranscriptStyle }): Promise<AsrResult>;
+  openStream?(language: string | null, opts?: { transcriptStyle?: TranscriptStyle }): AsrStreamLike;
   unload?(): Promise<void> | void;
 }
 
@@ -159,11 +164,30 @@ const concat = (parts: readonly Float32Array[], total?: number): Float32Array =>
   return out;
 };
 
+/** Splits chunks at sample `at`: the chunks before it (views of them), and the rest as one array. */
+const splitAt = (parts: readonly Float32Array[], at: number): [Float32Array[], Float32Array] => {
+  const head: Float32Array[] = [];
+  const tail: Float32Array[] = [];
+  let n = 0;
+  for (const p of parts) {
+    if (n + p.length <= at) head.push(p);
+    else if (n >= at) tail.push(p);
+    else {
+      head.push(p.subarray(0, at - n));
+      tail.push(p.subarray(at - n));
+    }
+    n += p.length;
+  }
+  return [head, concat(tail)];
+};
+
 const isMark = (item: QueueItem): item is { mark: string } => item !== null && !(item instanceof Uint8Array);
 
 export class AsrEngine {
   backend: AsrBackendLike | null = null;
   language: string | null = null;
+  /** asr_init's `transcriptStyle`, given to every run and stream open; null = the model's default. */
+  transcriptStyle: TranscriptStyle | null = null;
   resolved: Record<string, unknown> | null = null;
   srcRate = SRC_RATE;
   streaming = false;
@@ -178,6 +202,8 @@ export class AsrEngine {
   /** The pre-roll ring, fed only while not in speech. */
   ring: Float32Array[] = [];
   ringLen = 0;
+  /** The ring holds the tail of a cap cut back at a pause (the next segment's start), not ordinary pre-roll. */
+  private ringTail = false;
   /** The transcriptions queued by cuts and re-runs, one after another. */
   private transcriptions: Promise<unknown> = Promise.resolve();
   /** Jobs on `transcriptions` not yet done (finals and re-runs): a re-run starts only when there are none. */
@@ -219,7 +245,10 @@ export class AsrEngine {
   }
   private loop: Promise<void> | null = null;
 
-  async init(modelId: string | null = null, language = '', sampleRate = SRC_RATE, device = 'auto', pin: string | null = null, partials = false): Promise<number> {
+  async init(
+    modelId: string | null = null, language = '', sampleRate = SRC_RATE, device = 'auto', pin: string | null = null, partials = false,
+    transcriptStyle: TranscriptStyle | null = null,
+  ): Promise<number> {
     const t0 = engineSeams.now();
     this.gen += 1;                       // before close(): a teardown of the previous init is now stale
     await this.close();                  // free the previous model before loading the next (one engine per process)
@@ -235,6 +264,7 @@ export class AsrEngine {
     const [backend, plan, notice, mem] = await engineSeams.loadMeasured(plans, 'asr');
     this.backend = backend as AsrBackendLike;
     this.language = language || null;
+    this.transcriptStyle = transcriptStyle;
     const rtf = await engineSeams.measureRtf(this.backend, plan, id);
     this.resolved = { backend: plan.backend, device: plan.device, computeType: plan.computeType };
     if (plan.device !== 'cpu') await this.warmUp(id);
@@ -259,7 +289,7 @@ export class AsrEngine {
       for (const s of seconds) {
         const tone = new Float32Array(s * TARGET_RATE);
         for (let i = 0; i < tone.length; i++) tone[i] = 0.05 * Math.sin((2 * Math.PI * 220 * i) / TARGET_RATE);
-        await this.backend!.transcribe(tone, this.language);
+        await this.backend!.transcribe(tone, this.language, this.styleOpts());
         runs += 1;
       }
     } catch (e) {
@@ -278,6 +308,7 @@ export class AsrEngine {
     this.fedTotal = 0;
     this.ring = [];
     this.ringLen = 0;
+    this.ringTail = false;
   }
 
   /**
@@ -351,8 +382,10 @@ export class AsrEngine {
   /**
    * A client VAD edge. Offline: acts now; the promise resolves with an end mark's result, or the partial a confirm
    * releases. Streaming: queued in order.
+   * `back` (offline `end` only): the turn detector cut a speech cap back at a pause this many 16 kHz samples before the
+   * mark. The segment ends there and the audio after the cut opens the next one, whose start follows at once.
    */
-  mark(event: string): Promise<AsrEvent[]> {
+  mark(event: string, back?: number): Promise<AsrEvent[]> {
     if (this.streaming) {
       this.audioQ!.put({ mark: event });
       return Promise.resolve([]);
@@ -362,20 +395,35 @@ export class AsrEngine {
       this.seg = [...this.ring];
       this.segLen = this.ringLen;
       this.segStart = Math.max(0, this.fedTotal - this.ringLen);
+      const tail = this.ringTail;
       this.ring = [];
       this.ringLen = 0;
+      this.ringTail = false;
       this.inSpeech = true;
       this.segNo += 1;
-      if (this.partials) this.utt = this.openUtterance(this.segNo, false);
+      if (this.partials) this.utt = this.openUtterance(this.segNo, false, !tail);
     } else if (event === 'confirm') {
       return Promise.resolve(this.confirm());
     } else if (event === 'end') {
       if (!this.inSpeech) return Promise.resolve([]);
       const utt = this.dropUtterance();
       this.inSpeech = false;
-      this.ring = [];                      // never re-seed with this utterance's tail
-      this.ringLen = 0;
-      return this.cut(utt);
+      const head = this.cutBackAt(utt, back);
+      if (head < 0) {
+        this.ring = [];                    // never re-seed with this utterance's tail
+        this.ringLen = 0;
+        this.ringTail = false;
+        return this.cut(utt);
+      }
+      // The audio after the cut becomes the pre-roll, so the next start opens the segment with it (startSample at the
+      // cut). The head's result says its audio ended that much earlier, so its heard span ends at the cut.
+      const [seg, tail] = splitAt(this.seg, head);
+      this.seg = seg;
+      this.segLen = head;
+      this.ring = [tail];
+      this.ringLen = tail.length;
+      this.ringTail = true;
+      return this.cut(utt, Math.round((tail.length * 1000) / TARGET_RATE));
     } else if (event === 'cancel') {
       this.dropUtterance();
       this.inSpeech = false;
@@ -383,16 +431,29 @@ export class AsrEngine {
       this.segLen = 0;
       this.ring = [];
       this.ringLen = 0;
+      this.ringTail = false;
     }
     return Promise.resolve([]);
+  }
+
+  /**
+   * Where a cap's end mark cuts the open segment, `back` samples before its end; -1 to take it whole. `back` must be a
+   * whole number of samples inside the segment, and with live text the settled text must have been heard by the cut:
+   * settled text cannot be taken back, so the next segment must not hear it again.
+   */
+  private cutBackAt(utt: Utterance | null, back: number | undefined): number {
+    if (back === undefined || !Number.isInteger(back) || back <= 0 || back >= this.segLen) return -1;
+    const head = this.segLen - back;
+    return utt !== null && Math.round(utt.commit.settledAt * TARGET_RATE) > head ? -1 : head;
   }
 
   /**
    * Takes the open segment now and queues its transcription behind any earlier one; at most one result. A segment
    * with live text (`utt`, already dropped) has its result start with the settled text exactly as it was shown; one
    * that sent a partial gets a result even when it ends empty (`text: ''`), so the client takes back what it showed.
+   * `extraMs` is added to recognitionTimeMs: audio already sent after the segment's end (a cap cut back at a pause).
    */
-  private cut(utt: Utterance | null): Promise<AsrEvent[]> {
+  private cut(utt: Utterance | null, extraMs = 0): Promise<AsrEvent[]> {
     if (this.seg.length === 0) return Promise.resolve([]);
     const samples = concat(this.seg, this.segLen);
     const start = this.segStart;
@@ -400,18 +461,19 @@ export class AsrEngine {
     this.segLen = 0;
     const backend = this.backend;
     const language = this.language;
+    const style = this.styleOpts();
     const commit = utt?.commit ?? null;
     return this.onChain(async (): Promise<AsrEvent[]> => {
       if (backend === null) return [];
       const t0 = engineSeams.now();
-      const hypothesis = (await backend.transcribe(samples, language)).text;
+      const hypothesis = (await backend.transcribe(samples, language, style)).text;
       const text = commit === null ? hypothesis : commit.final(hypothesis);
       // Nothing heard: nothing to say — unless live text went out for it, which the client must take back.
       if (!text && !utt?.lastSent) return [];
       return [{
         type: 'result', ...(utt !== null ? { rerun: this.rerunStats(utt) } : {}), text, startSample: Math.trunc(start),
         durationMs: Math.trunc((samples.length / TARGET_RATE) * 1000),
-        recognitionTimeMs: Math.trunc(engineSeams.now() - t0),
+        recognitionTimeMs: Math.trunc(engineSeams.now() - t0) + extraMs,
       }];
     });
   }
@@ -439,10 +501,10 @@ export class AsrEngine {
   // ── Live text (offline, partials on) ──
 
   /** Live text for a segment opening now: its first re-run once RERUN_FIRST_S of audio follows. */
-  private openUtterance(seg: number, confirmed: boolean): Utterance {
+  private openUtterance(seg: number, confirmed: boolean, strikes = true): Utterance {
     return {
       seg, commit: new Commit(), confirmed, nextLen: this.segLen + Math.round(RERUN_FIRST_S * TARGET_RATE),
-      delta: RERUN_FIRST_S, runs: 0, stopped: false,
+      delta: RERUN_FIRST_S, runs: 0, stopped: false, strikes,
       finished: 0, aborted: 0, failed: 0, times: [], minDelta: RERUN_FIRST_S, maxDelta: RERUN_FIRST_S, controller: null,
       pending: null, pendingAt: 0, lastSent: null,
     };
@@ -479,6 +541,7 @@ export class AsrEngine {
     const samples = concat(this.seg, this.segLen);
     const backend = this.backend;
     const language = this.language;
+    const style = this.styleOpts();
     const gen = this.gen;
     const controller = new AbortController();
     utt.controller = controller;
@@ -487,7 +550,7 @@ export class AsrEngine {
       const t0 = engineSeams.now();
       let hypothesis: string | null = null;
       try {
-        hypothesis = (await backend.transcribe(samples, language, { signal: controller.signal })).text;
+        hypothesis = (await backend.transcribe(samples, language, { ...style, signal: controller.signal })).text;
       } catch (e) {
         if (!controller.signal.aborted) engineSeams.log('warn', `[engine] ASR re-run failed: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -504,7 +567,7 @@ export class AsrEngine {
         // session) already over RERUN_STOP_S still shows the device is too slow: a strike. An aborted run that was
         // still fast measured nothing.
         if (this.gen === gen && utt.runs === 0) {
-          if (ms / 1000 > RERUN_STOP_S) this.strike();
+          if (ms / 1000 > RERUN_STOP_S) { if (utt.strikes) this.strike(); }
           else if (!controller.signal.aborted) this.slowFirstRuns = 0;
         }
         return [];
@@ -529,7 +592,7 @@ export class AsrEngine {
     utt.runs += 1;
     if (r > RERUN_STOP_S) {
       utt.stopped = true;
-      if (utt.runs === 1) this.strike();   // even the shortest window is too slow on this device
+      if (utt.runs === 1 && utt.strikes) this.strike();   // even the shortest window is too slow on this device
     } else {
       if (utt.runs === 1) this.slowFirstRuns = 0;
       if (hypothesis !== null) {              // a failed run leaves Δ as it was: try again Δ later
@@ -573,7 +636,10 @@ export class AsrEngine {
     return Boolean(this.backend?.STREAMING);
   }
 
-  async initStreaming(modelId: string | null = null, language = '', sampleRate = SRC_RATE, device = 'auto', pin: string | null = null): Promise<void> {
+  async initStreaming(
+    modelId: string | null = null, language = '', sampleRate = SRC_RATE, device = 'auto', pin: string | null = null,
+    transcriptStyle: TranscriptStyle | null = null,
+  ): Promise<void> {
     this.gen += 1;
     await this.close();
     this.srcRate = Math.trunc(Number(sampleRate));
@@ -584,6 +650,7 @@ export class AsrEngine {
     if (mem !== null) this.resolved.memoryBytes = mem;
     if (notice) this.resolved.fallbackReason = notice;
     this.language = language || null;
+    this.transcriptStyle = transcriptStyle;
     this.audioQ = new AudioQueue();
     this.streaming = true;               // only once the queue exists
     this.closing = false;
@@ -600,9 +667,16 @@ export class AsrEngine {
     this.stop = false;
   }
 
-  /** Every stream (re)open forwards the user's source language: init, endpoint reopen, salvage. */
+  /** Every stream (re)open forwards the user's source language and transcript style: init, endpoint reopen, salvage. */
   openStream(): AsrStreamLike {
-    return this.backend!.openStream!(this.language);
+    return this.transcriptStyle === null
+      ? this.backend!.openStream!(this.language)
+      : this.backend!.openStream!(this.language, { transcriptStyle: this.transcriptStyle });
+  }
+
+  /** The transcript style as run options: undefined when the model's default is asked for. */
+  private styleOpts(): { transcriptStyle: TranscriptStyle } | undefined {
+    return this.transcriptStyle === null ? undefined : { transcriptStyle: this.transcriptStyle };
   }
 
   private prerollPush(samples: Float32Array): void {

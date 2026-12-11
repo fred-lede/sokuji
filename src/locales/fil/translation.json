@@ -144,7 +144,7 @@
     "temperatureTooltip": "Kumokontrol sa creativity ng AI sa mga pagsasalin. Ang mas mataas na values ay ginagawang mas diverse ang pagsasalin ngunit hindi gaanong predictable. Ang mas mababang values ay ginagawang mas consistent ang pagsasalin.",
     "maxTokensTooltip": "Nagse-set ng maximum length ng AI response. Ang mas mataas na values ay nagpapahintulot sa mas mahabang pagsasalin ngunit gumagamit ng mas marami sa inyong API quota.",
     "unlimited": "Walang limitasyon",
-    "transcriptModelTooltip": "Modelo ng pagkilala sa pananalita para sa sarili mong sinasabi. Nakakaapekto lang ito sa orihinal na tekstong ipinapakita katabi ng bawat pagsasalin — ang pagsasalin mismo ay direktang galing sa iyong audio.\ngpt-live-transcribe: pinakatumpak, lumalabas habang nagsasalita ka, pinakamahal.\ngpt-transcribe: kasalukuyang henerasyon, isinusulat ang bawat natapos na turno.\ngpt-4o-mini-transcribe: pinakamura, ito ang default.\ngpt-4o-transcribe / whisper-1: mga lumang modelo.",
+    "transcriptModelTooltip": "Modelo ng pagkilala sa pananalita para sa sarili mong sinasabi. Nakakaapekto lang ito sa orihinal na tekstong ipinapakita katabi ng bawat pagsasalin — ang pagsasalin mismo ay direktang galing sa iyong audio.\ngpt-live-transcribe: pinakatumpak, lumalabas habang nagsasalita ka, pinakamahal.\ngpt-transcribe: kasalukuyang henerasyon, isinusulat ang bawat natapos na turno.",
     "transcriptKeywordsTooltip": "Mga pangalan, jargon, at terminong pang-produkto na dapat paghandaan ng transcriber, pinaghihiwalay ng kuwit. Pahiwatig lang — lilitaw lang ang termino sa transkripsyon kapag talagang binigkas. Suportado ng gpt-live-transcribe at gpt-transcribe.",
     "noiseReductionTooltip": "Binabawasan ang background noise mula sa inyong mikropono para sa mas malinaw na speech recognition.\nPatay: Walang processing (pinakamabuti para sa mga tahimik na silid).\nAuto: Awtomatikong umaangkop sa inyong kapaligiran.\nMababa: Magaan na noise reduction.\nKatamtaman: Moderate na noise reduction.\nMataas: Aggressive na noise reduction (maaaring makaapekto sa kalidad ng boses).",
     "systemInstructionsTooltip": "Mga custom na tagubilin na nagsasabi sa AI kung paano magsasalin. Maaari ninyong gamitin ito para sa pag-define ng translation style, formality level, o mga specific na requirements.",
@@ -1097,6 +1097,8 @@
     "cloneOnly": "Mga model lang na kayang mag-clone ng boses",
     "liveText": "Ipakita ang teksto habang nagsasalita",
     "liveTextHelp": "Pinapatakbong muli ang recognizer habang nagsasalita para mas maaga lumabas ang teksto at mga salin. Mas maraming GPU o CPU ang gagamitin.",
+    "removeFillers": "Alisin ang mga filler",
+    "removeFillersHelp": "Inaalis ang mga tunog ng pag-aalangan gaya ng “um”, “えっと” at “呃”, at sa Ingles pati ang maraming pagkautal, para mas malinis na pangungusap ang makuha ng salin. Karaniwang nananatili ang mga salitang gaya ng “なんか” o “那个”, at ang sagot na “mm” lang ay maaaring walang lumabas na teksto. Mga modelong Cohere Transcribe 2 lang ang may ganito.",
     "faster": "Mas mabilis",
     "gradeNone": "Hindi sinukat ang katumpakan sa {{language}}",
     "speedNone": "Hindi sinukat ang bilis",
@@ -1575,7 +1577,8 @@
       "openaiOneKey": "Itong iisang key ang gamit ng OpenAI Realtime, Translate at Live.",
       "baseUrl": "Address",
       "baseUrlPlaceholder": "Address, gaya ng https://openrouter.ai/api/v1",
-      "apiKeyOptional": "API key (opsyonal)"
+      "apiKeyOptional": "API key (opsyonal)",
+      "keyInClear": "Gumagamit ang address na ito ng http:// na walang encryption, kaya ipinapadala ang API key nang hindi naka-encrypt. Gamitin lang ito sa network na pinagkakatiwalaan mo."
     },
     "summary": {
       "scenario": "Scenario",
@@ -2175,7 +2178,7 @@
       "thisDevice": "Ang device na ito",
       "others": "Walang lugar para sa listahan ng salita ang OpenAI Translate, OpenAI Live at Palabra; wala silang natatanggap.",
       "byModel": "Depende sa model",
-      "byModelNote": "Depende sa model: kinukuha ng OpenAI ang background sa mas lumang transcription model nito lang; kinukuha ng Gemini Live ang mga termino sa gemini-3.8-live lang; binabasa ng device na ito ang listahan sa mga tagasaling large language model lang nito."
+      "byModelNote": "Depende sa model: kinukuha ng Gemini Live ang mga termino sa gemini-3.8-live lang; binabasa ng device na ito ang listahan sa mga tagasaling large language model lang nito."
     },
     "textModel": {
       "automatic": "Awtomatiko",

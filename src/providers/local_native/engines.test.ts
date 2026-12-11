@@ -49,8 +49,8 @@ describe('nativeAsr live partials', () => {
     const partials: unknown[][] = [];
     asr.onPartialResult = (...args) => partials.push(args);
     asr.onResult = vi.fn();
-    void asr.init({ language: 'en', modelId: 'a', device: 'gpu', partials: true });
-    expect(conn.sent[0]).toMatchObject({ type: 'asr_init', partials: true });
+    void asr.init({ language: 'en', modelId: 'a', device: 'gpu', partials: true, transcriptStyle: 'clean' });
+    expect(conn.sent[0]).toMatchObject({ type: 'asr_init', partials: true, transcriptStyle: 'clean' });
     conn.emit(msg({ type: 'partial', text: 'abc' }));
     conn.emit(msg({ type: 'partial', text: 'abcd', stableLen: 2, durationMs: 700, recognitionTimeMs: 90, seg: 1 }));
     expect(partials).toEqual([['abc'], ['abcd', { stableLen: 2, durationMs: 700, recognitionTimeMs: 90, seg: 1 }]]);
@@ -135,6 +135,23 @@ describe('nativeTurns', () => {
     await vi.waitFor(() => expect(seen).toHaveLength(5));
     expect(seen).toEqual(['audio:3', 'start', 'audio:5', 'end', 'drained']);
     turns.dispose();
+  });
+
+  it('nativeTurns passes cutBack to the detector and back to onMark', async () => {
+    const d = new FakeDetector();
+    const turns = nativeTurns(d);
+    const seen: Array<[string, number | undefined]> = [];
+    turns.onMark = (event, back) => seen.push([event, back]);
+    await turns.init({ turns: 'auto', vad: VAD, limit: {}, cutBack: true });
+    expect(d.inits[0]).toMatchObject({ delivery: 'marks', cutBack: true });
+    d.inits[0].output.postMessage({ type: 'mark', event: 'end', back: 512 });
+    d.inits[0].output.postMessage({ type: 'mark', event: 'start' });
+    await vi.waitFor(() => expect(seen).toHaveLength(2));
+    expect(seen).toEqual([['end', 512], ['start', undefined]]);
+    turns.dispose();
+    const plain = new FakeDetector();
+    await nativeTurns(plain).init({ turns: 'auto', vad: VAD, limit: {} });
+    expect(plain.inits[0]).not.toHaveProperty('cutBack');
   });
 
   it('nativeTurns forwards a confirm mark', async () => {

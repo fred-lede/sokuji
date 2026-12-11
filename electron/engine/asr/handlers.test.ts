@@ -43,12 +43,14 @@ const msg = (m: Record<string, unknown>) => JSON.stringify(m);
 /** Python's FakeAsr: init answers 33 ms, an end mark and a flush each answer one result. */
 class FakeAsr {
   marks: string[] = [];
+  backs: Array<number | undefined> = [];
   resolved: Record<string, unknown> | null = null;
   closed = 0;
   async init() { return 33; }
   feed() { return [] as AsrEvent[]; }
-  async mark(event: string) {
+  async mark(event: string, back?: number) {
     this.marks.push(event);
+    this.backs.push(back);
     return event === 'end' ? [{ type: 'result', text: 'hello', startSample: 0, durationMs: 1000, recognitionTimeMs: 5 }] : [];
   }
   async flush() { return [{ type: 'result', text: 'tail', startSample: 0, durationMs: 100, recognitionTimeMs: 1 }]; }
@@ -118,7 +120,29 @@ describe('asr_init', () => {
     const { call } = setup(eng);
     await call({ type: 'asr_init', id: 1, model: 'sense-voice', language: 'en', device: 'cpu', variant: 'q8_0', partials: true });
     await call({ type: 'asr_init', id: 2, model: 'sense-voice' });
-    expect(seen).toEqual([['sense-voice', 'en', 24000, 'cpu', 'q8_0', true], ['sense-voice', '', 24000, 'auto', null, false]]);
+    expect(seen).toEqual([['sense-voice', 'en', 24000, 'cpu', 'q8_0', true, null], ['sense-voice', '', 24000, 'auto', null, false, null]]);
+  });
+
+  it('asr_init passes a known transcript style to the engine, and nothing else', async () => {
+    const seen: unknown[] = [];
+    const eng = { resolvesToStreaming: async () => false, init: async (...args: unknown[]) => { seen.push(args[6]); return 1; }, feed: () => [] };
+    const { call } = setup(eng);
+    for (const transcriptStyle of ['clean', 'verbatim', 'tidy', 2, undefined]) {
+      await call({ type: 'asr_init', id: 1, model: 'cohere-transcribe-2.0-nano', ...(transcriptStyle === undefined ? {} : { transcriptStyle }) });
+    }
+    expect(seen).toEqual(['clean', 'verbatim', null, null, null]);
+  });
+
+  it('a streaming model gets the transcript style too', async () => {
+    let style: unknown;
+    const eng = {
+      resolvesToStreaming: async () => true,
+      initStreaming: async (...args: unknown[]) => { style = args[5]; },
+      init: async () => 0, feed: () => [], feedStream: () => [], runStream: async () => {},
+    };
+    const { call } = setup(eng);
+    await call({ type: 'asr_init', id: 1, model: 'voxtral-mini-4b-realtime', transcriptStyle: 'clean' });
+    expect(style).toBe('clean');
   });
 
   it('an offline model loads once, with no streaming loop', async () => {
@@ -142,6 +166,14 @@ describe('vad_mark and asr_flush', () => {
     expect((await call({ type: 'vad_mark', event: 'end' }))[0]).toBeNull();
     expect(engine.marks).toEqual(['start', 'end']);
     await vi.waitFor(() => expect(socket.json().some((m) => m.text === 'hello')).toBe(true));
+  });
+
+  it('vad_mark carries back to the engine', async () => {
+    const { call, engine } = setup();
+    await call({ type: 'asr_init', id: 1 });
+    await call({ type: 'vad_mark', event: 'end', back: 8000 });
+    await call({ type: 'vad_mark', event: 'end', back: 'x' });
+    expect(engine.backs).toEqual([8000, undefined]);
   });
 
   it('asr_flush pushes what is left, then answers ok', async () => {

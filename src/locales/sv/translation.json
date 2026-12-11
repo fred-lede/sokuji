@@ -144,7 +144,7 @@
     "temperatureTooltip": "Justera slumpmässigheten i AI-svar",
     "maxTokensTooltip": "Ställ in maximalt antal utdatatokens",
     "unlimited": "Obegränsat",
-    "transcriptModelTooltip": "Taligenkänningsmodell för dina egna ord. Påverkar bara originaltexten som visas bredvid varje översättning — själva översättningen skapas direkt från ljudet.\ngpt-live-transcribe: mest exakt, visas medan du talar, dyrast.\ngpt-transcribe: nuvarande generation, transkriberar varje avslutad taltur.\ngpt-4o-mini-transcribe: billigast, standardvalet.\ngpt-4o-transcribe / whisper-1: äldre modeller.",
+    "transcriptModelTooltip": "Taligenkänningsmodell för dina egna ord. Påverkar bara originaltexten som visas bredvid varje översättning — själva översättningen skapas direkt från ljudet.\ngpt-live-transcribe: mest exakt, visas medan du talar, dyrast.\ngpt-transcribe: nuvarande generation, transkriberar varje avslutad taltur.",
     "transcriptKeywordsTooltip": "Namn, fackuttryck och produktnamn som transkriptionen ska vara beredd på, separerade med kommatecken. Endast ledtrådar — ett uttryck dyker upp i transkriptionen bara om det faktiskt sägs. Stöds av gpt-live-transcribe och gpt-transcribe.",
     "noiseReductionTooltip": "Ställ in nivå för bakgrundsbrusreducering",
     "systemInstructionsTooltip": "Ange instruktioner för att anpassa AI-beteendet",
@@ -1097,6 +1097,8 @@
     "cloneOnly": "Endast modeller som kan klona en röst",
     "liveText": "Visa text medan du talar",
     "liveTextHelp": "Kör igenkänningen igen under tal så att text och översättningar visas tidigare. Använder mer GPU eller CPU.",
+    "removeFillers": "Ta bort utfyllnadsord",
+    "removeFillersHelp": "Tar bort tvekljud som ”um”, ”えっと” och ”呃”, och på engelska även många stakningar, så att översättningen får renare meningar. Ord som ”なんか” eller ”那个” brukar stå kvar, och ett svar som bara är ”mm” kan bli utan text. Bara Cohere Transcribe 2-modeller kan göra detta.",
     "faster": "Snabbare",
     "gradeNone": "Noggrannheten för {{language}} mättes inte",
     "speedNone": "Hastigheten mättes inte",
@@ -1575,7 +1577,8 @@
       "openaiOneKey": "Den här enda nyckeln gäller för OpenAI Realtime, Translate och Live.",
       "baseUrl": "Adress",
       "baseUrlPlaceholder": "Adress, till exempel https://openrouter.ai/api/v1",
-      "apiKeyOptional": "API-nyckel (valfri)"
+      "apiKeyOptional": "API-nyckel (valfri)",
+      "keyInClear": "Den här adressen använder okrypterad http://, så API-nyckeln skickas okrypterad. Använd den bara i ett nätverk du litar på."
     },
     "summary": {
       "scenario": "Scenario",
@@ -2175,7 +2178,7 @@
       "thisDevice": "Den här enheten",
       "others": "OpenAI Translate, OpenAI Live och Palabra har inget fält för en ordlista; de får ingen.",
       "byModel": "Beror på modell",
-      "byModelNote": "Beror på modell: OpenAI tar bakgrunden bara med sina äldre transkriberingsmodeller; Gemini Live tar termerna bara med gemini-3.8-live; den här enheten läser listan bara med sina översättare baserade på stora språkmodeller."
+      "byModelNote": "Beror på modell: Gemini Live tar termerna bara med gemini-3.8-live; den här enheten läser listan bara med sina översättare baserade på stora språkmodeller."
     },
     "textModel": {
       "automatic": "Automatisk",

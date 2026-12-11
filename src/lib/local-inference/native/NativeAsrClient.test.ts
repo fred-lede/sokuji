@@ -57,6 +57,17 @@ describe('NativeAsrClient', () => {
     ]);
   });
 
+  it('sendVadMark with back sends it; without, the message is unchanged', () => {
+    const conn = new FakeSidecarConnection();
+    const c = new NativeAsrClient(conn);
+    c.sendVadMark('end', 8000);
+    c.sendVadMark('end');
+    expect(conn.sent).toEqual([
+      { type: 'vad_mark', event: 'end', back: 8000 },
+      { type: 'vad_mark', event: 'end' },
+    ]);
+  });
+
   it('fires onError for an id-less feeder error but not for a late id-carrying one', () => {
     const conn = new FakeSidecarConnection();
     const c = new NativeAsrClient(conn);
@@ -113,6 +124,15 @@ describe('NativeAsrClient', () => {
     expect(conn.sent[0]).toMatchObject({ type: 'asr_init', partials: true });
     expect('partials' in conn.sent[1]).toBe(false);
     expect('partials' in conn.sent[2]).toBe(false);
+  });
+
+  it('asr_init carries a transcript style only when asked', () => {
+    const conn = new FakeSidecarConnection();
+    const c = new NativeAsrClient(conn);
+    void c.init('en', 'm', 24000, 'cpu', undefined, false, 'clean');
+    void c.init('en', 'm', 24000, 'cpu');
+    expect(conn.sent[0]).toMatchObject({ type: 'asr_init', transcriptStyle: 'clean' });
+    expect('transcriptStyle' in conn.sent[1]).toBe(false);
   });
 
   it('sends a confirm mark', () => {

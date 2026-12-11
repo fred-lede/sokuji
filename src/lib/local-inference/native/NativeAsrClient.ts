@@ -38,12 +38,14 @@ export class NativeAsrClient {
     if (msg.type === 'error' && (msg as { id?: number }).id === undefined) this.onError?.(msg.message);
   }
 
+  /** `transcriptStyle` 'clean': fillers left out, on a model that can (the catalog's `cleanTranscript`); absent = its default. */
   async init(
-    language = '', modelId?: string, sampleRate = 24000, device?: string, variant?: string, partials?: boolean,
+    language = '', modelId?: string, sampleRate = 24000, device?: string, variant?: string, partials?: boolean, transcriptStyle?: 'clean',
   ): Promise<{ loadTimeMs: number; backend?: string; device?: string; computeType?: string; rtf?: number; memoryBytes?: number; fallbackReason?: string; warmupMs?: number }> {
     this.onStatus?.('[native-asr] init…');
     const msg = await this.conn.request({
       type: 'asr_init', language, model: modelId, sampleRate, device, variant, ...(partials ? { partials: true } : {}),
+      ...(transcriptStyle ? { transcriptStyle } : {}),
     }, { timeoutMs: INIT_REQUEST_TIMEOUT_MS });
     const r = msg as Extract<ServerMsg, { type: 'ready' }>;
     return { loadTimeMs: r.loadTimeMs, backend: r.backend, device: r.device, computeType: r.computeType, rtf: r.rtf, memoryBytes: r.memoryBytes, fallbackReason: r.fallbackReason, warmupMs: r.warmupMs };
@@ -54,9 +56,10 @@ export class NativeAsrClient {
   }
 
   /** Forward a client-VAD edge to the sidecar (fire-and-forget; interleaves
-   *  with the binary PCM in connection order). */
-  sendVadMark(event: VadMarkEvent): void {
-    this.conn.send({ type: 'vad_mark', event });
+   *  with the binary PCM in connection order). `back`: on a cap's `end`, how
+   *  many 16 kHz samples before the mark the turn detector cut (at a pause). */
+  sendVadMark(event: VadMarkEvent, back?: number): void {
+    this.conn.send(typeof back === 'number' && back > 0 ? { type: 'vad_mark', event, back } : { type: 'vad_mark', event });
   }
 
   async flush(): Promise<void> { await this.conn.request({ type: 'asr_flush' }); }

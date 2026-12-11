@@ -144,7 +144,7 @@
     "temperatureTooltip": "Sáng tạo trong dịch (0.0-1.0). Thấp hơn = dịch từng từ chính xác hơn. Cao hơn = phong cách tự nhiên, đàm thoại hơn. Cho dịch thuật, 0.7-0.9 hoạt động tốt nhất.",
     "maxTokensTooltip": "Độ dài tối đa của mỗi bản dịch. Token giống như các mảnh từ - 100 token ≈ 75 từ. 2048-4096 tốt cho hội thoại. 'inf' = không giới hạn.",
     "unlimited": "Không giới hạn",
-    "transcriptModelTooltip": "Mô hình nhận dạng giọng nói cho chính lời bạn nói. Chỉ ảnh hưởng đến văn bản gốc hiển thị bên cạnh mỗi bản dịch — bản dịch được tạo trực tiếp từ âm thanh của bạn.\ngpt-live-transcribe: chính xác nhất, hiện chữ ngay khi bạn nói, đắt nhất.\ngpt-transcribe: thế hệ hiện tại, phiên âm từng lượt nói đã kết thúc.\ngpt-4o-mini-transcribe: rẻ nhất, là mặc định.\ngpt-4o-transcribe / whisper-1: các mô hình cũ hơn.",
+    "transcriptModelTooltip": "Mô hình nhận dạng giọng nói cho chính lời bạn nói. Chỉ ảnh hưởng đến văn bản gốc hiển thị bên cạnh mỗi bản dịch — bản dịch được tạo trực tiếp từ âm thanh của bạn.\ngpt-live-transcribe: chính xác nhất, hiện chữ ngay khi bạn nói, đắt nhất.\ngpt-transcribe: thế hệ hiện tại, phiên âm từng lượt nói đã kết thúc.",
     "transcriptKeywordsTooltip": "Tên riêng, thuật ngữ chuyên ngành và tên sản phẩm mà bộ phiên âm cần sẵn sàng, phân tách bằng dấu phẩy. Chỉ là gợi ý — một từ chỉ xuất hiện trong bản phiên âm khi nó thực sự được nói. Được hỗ trợ bởi gpt-live-transcribe và gpt-transcribe.",
     "noiseReductionTooltip": "Loại bỏ tiếng ồn nền. \nKhông: Không xử lý, dùng trong phòng yên tĩnh. \nGần: Cho tai nghe/microphone gần. \nXa: Cho loa/phòng hội nghị có tiếng vọng.",
     "systemInstructionsTooltip": "Hướng dẫn tùy chỉnh cho AI dịch. Cho biết sở thích của bạn như giọng điệu trang trọng/thân mật, xử lý thuật ngữ kỹ thuật, hoặc phong cách dịch cụ thể.",
@@ -1097,6 +1097,8 @@
     "cloneOnly": "Chỉ các mô hình có thể nhân bản giọng nói",
     "liveText": "Hiện văn bản khi đang nói",
     "liveTextHelp": "Chạy lại bộ nhận dạng trong lúc bạn nói để văn bản và bản dịch xuất hiện sớm hơn. Dùng nhiều GPU hoặc CPU hơn.",
+    "removeFillers": "Bỏ từ đệm",
+    "removeFillersHelp": "Bỏ các tiếng ngập ngừng như “um”, “えっと” và “呃”, và trong tiếng Anh còn bỏ nhiều chỗ nói vấp, để bản dịch nhận được câu gọn hơn. Những từ như “なんか” hay “那个” thường vẫn giữ lại, và câu đáp chỉ có “mm” có thể không ra chữ. Chỉ các mô hình Cohere Transcribe 2 làm được việc này.",
     "faster": "Nhanh hơn",
     "gradeNone": "Chưa đo độ chính xác với {{language}}",
     "speedNone": "Chưa đo tốc độ",
@@ -1575,7 +1577,8 @@
       "openaiOneKey": "Một khóa này dùng chung cho OpenAI Realtime, Translate và Live.",
       "baseUrl": "Địa chỉ",
       "baseUrlPlaceholder": "Địa chỉ, ví dụ https://openrouter.ai/api/v1",
-      "apiKeyOptional": "Khóa API (tùy chọn)"
+      "apiKeyOptional": "Khóa API (tùy chọn)",
+      "keyInClear": "Địa chỉ này dùng http:// không mã hóa, nên khóa API được gửi đi mà không mã hóa. Chỉ dùng trên mạng bạn tin cậy."
     },
     "summary": {
       "scenario": "Kịch bản",
@@ -2175,7 +2178,7 @@
       "thisDevice": "Thiết bị này",
       "others": "OpenAI Translate, OpenAI Live và Palabra không có chỗ cho danh sách từ; chúng không nhận được gì.",
       "byModel": "Tùy mô hình",
-      "byModelNote": "Tùy mô hình: OpenAI chỉ nhận phần bối cảnh với các mô hình chép lời cũ hơn; Gemini Live chỉ nhận thuật ngữ với gemini-3.8-live; thiết bị này chỉ đọc danh sách với các trình dịch dùng mô hình ngôn ngữ lớn."
+      "byModelNote": "Tùy mô hình: Gemini Live chỉ nhận thuật ngữ với gemini-3.8-live; thiết bị này chỉ đọc danh sách với các trình dịch dùng mô hình ngôn ngữ lớn."
     },
     "textModel": {
       "automatic": "Tự động",

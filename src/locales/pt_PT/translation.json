@@ -144,7 +144,7 @@
     "temperatureTooltip": "Ajustar a aleatoriedade das respostas da IA",
     "maxTokensTooltip": "Definir número máximo de tokens de saída",
     "unlimited": "Ilimitado",
-    "transcriptModelTooltip": "Modelo de reconhecimento de fala para aquilo que diz. Afeta apenas o texto original apresentado ao lado de cada tradução — a tradução em si é gerada diretamente a partir do seu áudio.\ngpt-live-transcribe: o mais preciso, aparece enquanto fala, o mais caro.\ngpt-transcribe: geração atual, transcreve cada intervenção concluída.\ngpt-4o-mini-transcribe: o mais barato, é a predefinição.\ngpt-4o-transcribe / whisper-1: modelos mais antigos.",
+    "transcriptModelTooltip": "Modelo de reconhecimento de fala para aquilo que diz. Afeta apenas o texto original apresentado ao lado de cada tradução — a tradução em si é gerada diretamente a partir do seu áudio.\ngpt-live-transcribe: o mais preciso, aparece enquanto fala, o mais caro.\ngpt-transcribe: geração atual, transcreve cada intervenção concluída.",
     "transcriptKeywordsTooltip": "Nomes, jargão e termos de produto para os quais a transcrição deve estar preparada, separados por vírgulas. São apenas sugestões — um termo só aparece na transcrição se for realmente dito. Suportado por gpt-live-transcribe e gpt-transcribe.",
     "noiseReductionTooltip": "Definir nível de redução de ruído de fundo",
     "systemInstructionsTooltip": "Introduzir instruções para personalizar o comportamento da IA",
@@ -1097,6 +1097,8 @@
     "cloneOnly": "Apenas modelos que conseguem clonar uma voz",
     "liveText": "Mostrar texto enquanto fala",
     "liveTextHelp": "Volta a executar o reconhecedor durante a fala para que o texto e as traduções apareçam mais cedo. Utiliza mais GPU ou CPU.",
+    "removeFillers": "Remover palavras de preenchimento",
+    "removeFillersHelp": "Retira sons de hesitação como “um”, “えっと” e “呃”, e em inglês também muitos gaguejos, para que a tradução receba frases mais limpas. Palavras como “なんか” ou “那个” costumam ficar, e uma resposta que seja só “mm” pode ficar sem texto. Só os modelos Cohere Transcribe 2 o fazem.",
     "faster": "Mais rápido",
     "gradeNone": "A precisão em {{language}} não foi medida",
     "speedNone": "A velocidade não foi medida",
@@ -1575,7 +1577,8 @@
       "openaiOneKey": "Esta única chave serve para OpenAI Realtime, Translate e Live.",
       "baseUrl": "Endereço",
       "baseUrlPlaceholder": "Endereço, por exemplo https://openrouter.ai/api/v1",
-      "apiKeyOptional": "Chave de API (opcional)"
+      "apiKeyOptional": "Chave de API (opcional)",
+      "keyInClear": "Este endereço usa http:// sem encriptação, pelo que a chave de API é enviada sem encriptação. Use-o apenas numa rede de confiança."
     },
     "summary": {
       "scenario": "Cenário",
@@ -2175,7 +2178,7 @@
       "thisDevice": "Este dispositivo",
       "others": "OpenAI Translate, OpenAI Live e Palabra não têm campo para uma lista de palavras; não recebem nenhuma.",
       "byModel": "Depende do modelo",
-      "byModelNote": "Depende do modelo: o OpenAI usa o contexto só com os seus modelos de transcrição mais antigos; o Gemini Live usa os termos só com gemini-3.8-live; este dispositivo lê a lista só com os seus tradutores de modelos de linguagem de grande dimensão."
+      "byModelNote": "Depende do modelo: o Gemini Live usa os termos só com gemini-3.8-live; este dispositivo lê a lista só com os seus tradutores de modelos de linguagem de grande dimensão."
     },
     "textModel": {
       "automatic": "Automático",

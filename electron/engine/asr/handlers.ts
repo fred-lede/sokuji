@@ -8,6 +8,7 @@
 import type { Conn } from '../conn';
 import { exclusive, register as registerHandler, type EngineState, type Handler } from '../server';
 import { AsrEngine, type AsrEvent } from './engine';
+import type { TranscriptStyle } from './backend';
 import { SRC_RATE } from './dsp';
 
 /** What the handlers drive: the engine's public surface (a test can stand in a fake). */
@@ -15,12 +16,17 @@ export interface AsrEngineLike {
   resolved?: Record<string, unknown> | null;
   readonly generation?: number;
   resolvesToStreaming?(modelId: string | null, device: string | null, pin?: string | null): Promise<boolean>;
-  init(modelId: string | null, language: string, sampleRate: number, device: string, pin: string | null, partials: boolean): Promise<number>;
-  initStreaming?(modelId: string | null, language: string, sampleRate: number, device: string, pin: string | null): Promise<unknown>;
+  init(
+    modelId: string | null, language: string, sampleRate: number, device: string, pin: string | null, partials: boolean,
+    transcriptStyle: TranscriptStyle | null,
+  ): Promise<number>;
+  initStreaming?(
+    modelId: string | null, language: string, sampleRate: number, device: string, pin: string | null, transcriptStyle: TranscriptStyle | null,
+  ): Promise<unknown>;
   feed(bytes: Uint8Array): Promise<AsrEvent[]> | AsrEvent[];
   feedStream?(bytes: Uint8Array | null): AsrEvent[];
   runStream?(send: (m: AsrEvent) => Promise<void>): Promise<void>;
-  mark?(event: string): Promise<AsrEvent[]> | AsrEvent[];
+  mark?(event: string, back?: number): Promise<AsrEvent[]> | AsrEvent[];
   flush?(): Promise<AsrEvent[]> | AsrEvent[];
   close?(): Promise<void> | void;
 }
@@ -72,6 +78,8 @@ const initAsr: Handler = async (state, msg, _binary, conn) => {
   const sampleRate = typeof msg.sampleRate === 'number' ? msg.sampleRate : SRC_RATE;
   const pin = typeof msg.variant === 'string' ? msg.variant : null;   // the user-pinned quant
   const partials = msg.partials === true;                             // live text from offline models; absent = off
+  // 'clean' drops fillers on a model that can (cohere_v2); absent or unknown = the model's default.
+  const style = msg.transcriptStyle === 'clean' || msg.transcriptStyle === 'verbatim' ? msg.transcriptStyle : null;
 
   // Resolve the backend's name without loading, so each path loads the model exactly once.
   const streaming = eng.resolvesToStreaming !== undefined && await eng.resolvesToStreaming(model, device, pin);
@@ -80,7 +88,7 @@ const initAsr: Handler = async (state, msg, _binary, conn) => {
   // True once another connection's init has replaced the model this connection loaded: its frames must not reach it.
   const stale = () => generation !== undefined && eng.generation !== undefined && eng.generation !== generation;
   if (streaming) {
-    await eng.initStreaming!(model, language, sampleRate, device, pin);
+    await eng.initStreaming!(model, language, sampleRate, device, pin, style);
     generation = eng.generation;
     conn?.ctx.set('asr_generation', generation);
     if (conn) {
@@ -89,7 +97,7 @@ const initAsr: Handler = async (state, msg, _binary, conn) => {
       conn.onClose(() => teardown(state, conn, generation));
     }
   } else {
-    ms = await eng.init(model, language, sampleRate, device, pin, partials);
+    ms = await eng.init(model, language, sampleRate, device, pin, partials, style);
     generation = eng.generation;
     conn?.ctx.set('asr_generation', generation);
     if (conn) {
@@ -117,11 +125,14 @@ export const asrFlushHandler: Handler = async (state, msg, _binary, conn) => {
   return [{ type: 'ok', id: msg.id }, null];
 };
 
-/** A client VAD edge: no id and no reply; an end mark's result is pushed when its transcription finishes. */
+/**
+ * A client VAD edge: no id and no reply; an end mark's result is pushed when its transcription finishes. An end may
+ * carry `back`, 16 kHz samples: the turn detector cut a speech cap back at a pause that far before the mark.
+ */
 export const vadMarkHandler: Handler = async (state, msg, _binary, conn) => {
   const eng = asrEngineOf(state);
   if (!ownsModel(eng, conn)) return [null, null];
-  void deliver(conn, eng.mark?.(String(msg.event ?? '')) ?? []);
+  void deliver(conn, eng.mark?.(String(msg.event ?? ''), typeof msg.back === 'number' ? msg.back : undefined) ?? []);
   return [null, null];
 };
 

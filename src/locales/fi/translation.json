@@ -144,7 +144,7 @@
     "temperatureTooltip": "Ohjaa tekoälyn luovuutta käännöksissä. Korkeammat arvot tekevät käännöksistä monipuolisempia mutta vähemmän ennustettavia. Matalammat arvot tekevät käännöksistä johdonmukaisempia.",
     "maxTokensTooltip": "Asettaa tekoälyn vastauksen enimmäispituuden. Korkeammat arvot sallivat pidemmät käännökset, mutta käyttävät enemmän API-kiintiötäsi.",
     "unlimited": "Rajoittamaton",
-    "transcriptModelTooltip": "Puheentunnistusmalli omalle puheellesi. Vaikuttaa vain jokaisen käännöksen vieressä näkyvään alkuperäiseen tekstiin — käännös itse syntyy suoraan äänestäsi.\ngpt-live-transcribe: tarkin, ilmestyy puhuessasi, kallein.\ngpt-transcribe: nykyinen sukupolvi, litteroi jokaisen päättyneen puheenvuoron.\ngpt-4o-mini-transcribe: halvin, oletus.\ngpt-4o-transcribe / whisper-1: vanhempia malleja.",
+    "transcriptModelTooltip": "Puheentunnistusmalli omalle puheellesi. Vaikuttaa vain jokaisen käännöksen vieressä näkyvään alkuperäiseen tekstiin — käännös itse syntyy suoraan äänestäsi.\ngpt-live-transcribe: tarkin, ilmestyy puhuessasi, kallein.\ngpt-transcribe: nykyinen sukupolvi, litteroi jokaisen päättyneen puheenvuoron.",
     "transcriptKeywordsTooltip": "Nimet, ammattitermit ja tuotenimet, joihin litteroinnin tulee varautua, pilkuin eroteltuna. Vain vihjeitä — termi näkyy litteroinnissa vain, jos se todella sanotaan. Tuettu malleissa gpt-live-transcribe ja gpt-transcribe.",
     "noiseReductionTooltip": "Vähentää taustamelua mikrofonistasi selkeämpää puheen tunnistusta varten.\nPois: Ei käsittelyä (paras hiljaisille huoneille).\nAuto: Mukautuu automaattisesti ympäristöösi.\nMatala: Kevyt melunvaimennus.\nKeski: Kohtalainen melunvaimennus.\nKorkea: Aggressiivinen melunvaimennus (voi vaikuttaa äänen laatuun).",
     "systemInstructionsTooltip": "Mukautetut ohjeet, jotka kertovat tekoälylle kuinka kääntää. Voit käyttää tätä käännöstyylin, muodollisuuden tason tai erityisvaatimusten määrittämiseen.",
@@ -1097,6 +1097,8 @@
     "cloneOnly": "Vain mallit, jotka voivat kloonata äänen",
     "liveText": "Näytä teksti puhuessa",
     "liveTextHelp": "Suorittaa tunnistuksen uudelleen puheen aikana, jotta teksti ja käännökset näkyvät aiemmin. Käyttää enemmän GPU:ta tai CPU:ta.",
+    "removeFillers": "Poista täytesanat",
+    "removeFillersHelp": "Jättää pois epäröintiäänet, kuten ”um”, ”えっと” ja ”呃”, ja englannissa myös monet takeltelut, jotta käännös saa siistimpiä lauseita. Sanat kuten ”なんか” tai ”那个” jäävät yleensä paikalleen, ja pelkkä ”mm” -vastaus voi jäädä ilman tekstiä. Vain Cohere Transcribe 2 -mallit osaavat tämän.",
     "faster": "Nopeampi",
     "gradeNone": "Tarkkuutta ({{language}}) ei ole mitattu",
     "speedNone": "Nopeutta ei ole mitattu",
@@ -1575,7 +1577,8 @@
       "openaiOneKey": "Tämä yksi avain käy OpenAI Realtimelle, Translatelle ja Livelle.",
       "baseUrl": "Osoite",
       "baseUrlPlaceholder": "Osoite, esimerkiksi https://openrouter.ai/api/v1",
-      "apiKeyOptional": "API-avain (valinnainen)"
+      "apiKeyOptional": "API-avain (valinnainen)",
+      "keyInClear": "Tämä osoite käyttää salaamatonta http://-yhteyttä, joten API-avain lähetetään salaamattomana. Käytä sitä vain luotetussa verkossa."
     },
     "summary": {
       "scenario": "Skenaario",
@@ -2175,7 +2178,7 @@
       "thisDevice": "Tämä laite",
       "others": "OpenAI Translatessa, OpenAI Livessa ja Palabrassa ei ole kenttää sanalistalle; ne eivät saa mitään.",
       "byModel": "Mallin mukaan",
-      "byModelNote": "Mallin mukaan: OpenAI ottaa taustan vain vanhemmilla litterointimalleillaan; Gemini Live ottaa termit vain mallilla gemini-3.8-live; tämä laite lukee luettelon vain suurten kielimallien kääntäjillään."
+      "byModelNote": "Mallin mukaan: Gemini Live ottaa termit vain mallilla gemini-3.8-live; tämä laite lukee luettelon vain suurten kielimallien kääntäjillään."
     },
     "textModel": {
       "automatic": "Automaattinen",

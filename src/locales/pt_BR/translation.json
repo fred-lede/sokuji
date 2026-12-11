@@ -144,7 +144,7 @@
     "temperatureTooltip": "Criatividade da tradução (0.0-1.0). Menor = tradução mais literal, palavra por palavra. Maior = estilo mais natural, conversacional. Para tradução, 0.7-0.9 funciona melhor.",
     "maxTokensTooltip": "Comprimento máximo de cada tradução. Tokens são como pedaços de palavras - 100 tokens ≈ 75 palavras. 2048-4096 bom para conversas. 'inf' = ilimitado.",
     "unlimited": "Ilimitado",
-    "transcriptModelTooltip": "Modelo de reconhecimento de fala para o que você diz. Afeta apenas o texto original exibido ao lado de cada tradução — a tradução em si é gerada direto do seu áudio.\ngpt-live-transcribe: o mais preciso, aparece enquanto você fala, o mais caro.\ngpt-transcribe: geração atual, transcreve cada turno concluído.\ngpt-4o-mini-transcribe: o mais barato, é o padrão.\ngpt-4o-transcribe / whisper-1: modelos mais antigos.",
+    "transcriptModelTooltip": "Modelo de reconhecimento de fala para o que você diz. Afeta apenas o texto original exibido ao lado de cada tradução — a tradução em si é gerada direto do seu áudio.\ngpt-live-transcribe: o mais preciso, aparece enquanto você fala, o mais caro.\ngpt-transcribe: geração atual, transcreve cada turno concluído.",
     "transcriptKeywordsTooltip": "Nomes, jargões e termos de produto para os quais a transcrição deve estar preparada, separados por vírgulas. São apenas dicas — um termo só aparece na transcrição se for realmente falado. Compatível com gpt-live-transcribe e gpt-transcribe.",
     "noiseReductionTooltip": "Remoção de ruído de fundo. \nNenhum: Sem processamento, usar em salas silenciosas. \nCampo próximo: Para fones/microfones próximos. \nCampo distante: Para alto-falantes/salas de conferência com eco.",
     "systemInstructionsTooltip": "Instruções personalizadas para o tradutor de IA. Diga suas preferências como tom formal/casual, tratamento de termos técnicos, ou estilo de tradução específico.",
@@ -1097,6 +1097,8 @@
     "cloneOnly": "Somente modelos que podem clonar uma voz",
     "liveText": "Mostrar texto enquanto fala",
     "liveTextHelp": "Executa o reconhecedor de novo durante a fala para que o texto e as traduções apareçam mais cedo. Usa mais GPU ou CPU.",
+    "removeFillers": "Remover palavras de preenchimento",
+    "removeFillersHelp": "Tira sons de hesitação como “um”, “えっと” e “呃”, e em inglês também muitas gaguejadas, para que a tradução receba frases mais limpas. Palavras como “なんか” ou “那个” costumam ficar, e uma resposta que seja só “mm” pode ficar sem texto. Só os modelos Cohere Transcribe 2 fazem isso.",
     "faster": "Mais rápido",
     "gradeNone": "A precisão em {{language}} não foi medida",
     "speedNone": "A velocidade não foi medida",
@@ -1575,7 +1577,8 @@
       "openaiOneKey": "Esta única chave serve para OpenAI Realtime, Translate e Live.",
       "baseUrl": "Endereço",
       "baseUrlPlaceholder": "Endereço, como https://openrouter.ai/api/v1",
-      "apiKeyOptional": "Chave de API (opcional)"
+      "apiKeyOptional": "Chave de API (opcional)",
+      "keyInClear": "Este endereço usa http:// sem criptografia, então a chave de API é enviada sem criptografia. Use-o apenas em uma rede de confiança."
     },
     "summary": {
       "scenario": "Cenário",
@@ -2175,7 +2178,7 @@
       "thisDevice": "Este dispositivo",
       "others": "OpenAI Translate, OpenAI Live e Palabra não têm campo para uma lista de palavras; não recebem nenhuma.",
       "byModel": "Depende do modelo",
-      "byModelNote": "Depende do modelo: o OpenAI usa o contexto só com seus modelos de transcrição mais antigos; o Gemini Live usa os termos só com gemini-3.8-live; este dispositivo lê a lista só com seus tradutores de modelos de linguagem grandes."
+      "byModelNote": "Depende do modelo: o Gemini Live usa os termos só com gemini-3.8-live; este dispositivo lê a lista só com seus tradutores de modelos de linguagem grandes."
     },
     "textModel": {
       "automatic": "Automático",
