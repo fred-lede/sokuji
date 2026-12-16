@@ -24,6 +24,8 @@ const INCLUDED: Record<string, readonly string[]> = {
   openai_text: ['translationModel', 'translationReasoning', 'notesModel', 'notesReasoning'],
   gemini_text: ['translationModel', 'translationReasoning', 'notesModel', 'notesReasoning'],
   openai_compatible: ['translationModel', 'translationReasoning', 'notesModel', 'notesReasoning'],
+  // The fork's realtime endpoint (openai_compatible_rt): its own settings page draws all sixteen.
+  openai_compatible_rt: ['endpoint', 'asrModel', 'translateModel', 'voice', 'participantVoice', 'turnDetectionMode', 'threshold', 'prefixPadding', 'silenceDuration', 'semanticEagerness', 'maxTokens', 'transcriptKeywords', 'noiseReduction', 'useTemplateMode', 'systemInstructions', 'participantSystemInstructions'],
   fake: ['script', 'participantScript', 'requireKey', 'checkFails', 'buildRefused', 'startThrows', 'startDelayMs', 'failAfterMs'],
   fake_leased: ['script', 'participantScript', 'requireKey', 'checkFails', 'buildRefused', 'startThrows', 'startDelayMs', 'failAfterMs', 'prepareFallback', 'leaseEndsAfterMs', 'sharedBoth', 'acquireRefused', 'minimumBalanceMicroUsd'],
   fake_voice: [],
