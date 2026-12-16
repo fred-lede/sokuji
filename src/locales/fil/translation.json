@@ -1038,7 +1038,7 @@
       "accept": "Nauunawaan ko — hindi pangkomersyo lamang",
       "acceptRestricted": "Nauunawaan ko — tinatanggap ko ang lisensya"
     },
-    "readingsDictionary": "Diksyunaryo ng pagbasa (Japanese)",
+    "readingsDictionary": "Modelo ng pagbasa (Japanese)",
     "readingsDictionaryNotStored": "Dina-download kapag in-on ang pagbasa sa Japanese sa Display.",
     "page": {
       "tag": {
@@ -1270,8 +1270,8 @@
         "rr": "romanisasyon",
         "latin": "mga letrang Latin"
       },
-      "readingsDownloading": "Dina-download ang diksyunaryong Hapones {{done}} / {{total}}",
-      "readingsDownloadFailed": "Hindi ma-download ang diksyunaryong Hapones.",
+      "readingsDownloading": "Dina-download ang modelo ng pagbasa sa Hapones {{done}} / {{total}}",
+      "readingsDownloadFailed": "Hindi ma-download ang modelo ng pagbasa sa Hapones.",
       "readingsFailed": "Hindi gumagana ang pagbasa sa Hapones.",
       "defaultColour": "Default"
     },
@@ -2146,7 +2146,10 @@
         "groupTheirs": "Ang sinasabi ng kabilang panig",
         "groupNotes": "Mga tala",
         "translateHint": "Naka-off = transcribe lang"
-      }
+      },
+      "webgpuFilterHeading": "Lokal na filter ng pagkilala (WebGPU)",
+      "webgpuFilterLabel": "Salain ang mga halusinasyon sa katahimikan at decode loop",
+      "webgpuFilterDescription": "Nilalaktawan ang halos tahimik na bahagi, pinatitigil ang Qwen3 loop, at itinatago ang mga tag na walang salita para sa magkabilang panig. I-off kung napakahina ng mikropono. Magkakabisa sa susunod na pagsisimula."
     },
     "general": {
       "basics": "Mga pangunahing setting",
@@ -2599,5 +2602,24 @@
       "showMe": "Ipakita",
       "notNow": "Hindi muna"
     }
+  },
+  "sessionPresets": {
+    "label": "Preset",
+    "none": "Kasalukuyang mga setting (wala sa preset)",
+    "saveAs": "+ I-save bilang preset…",
+    "hint": "Ang mga setting ng pahinang ito at ng “Listahan ng salita at background”, na sine-save bilang isang set at pinapalitan sa isang click. Itinatala ang mga pagbabago sa kasalukuyang preset.",
+    "new": "Bagong preset…",
+    "rename": "Palitan ang pangalan ng “{{name}}”…",
+    "delete": "I-delete ang “{{name}}”…",
+    "name": "Pangalan",
+    "save": "I-save",
+    "cancel": "Kanselahin",
+    "newHint": "Kinokopya ang kasalukuyang mga setting; ang mga susunod na pagbabago sa dalawang pahinang ito ay itinatala sa bagong preset.",
+    "deleteConfirm": "I-delete ang “{{name}}”? Mananatili ang kasalukuyang mga setting.",
+    "deleteAction": "I-delete",
+    "full": "Hanggang {{count}} preset ang maitatago mo.",
+    "locked": "Hindi mapapalitan ang mga preset habang may sesyon.",
+    "manage": "Pamahalaan ang mga preset…",
+    "footerNone": "Mga preset"
   }
 }

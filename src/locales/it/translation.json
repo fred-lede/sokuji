@@ -1038,7 +1038,7 @@
       "accept": "Ho capito: solo uso non commerciale",
       "acceptRestricted": "Ho capito: accetto la licenza"
     },
-    "readingsDictionary": "Dizionario delle letture (giapponese)",
+    "readingsDictionary": "Modello delle letture (giapponese)",
     "readingsDictionaryNotStored": "Si scarica quando attivi le letture giapponesi in Visualizzazione.",
     "page": {
       "tag": {
@@ -1270,8 +1270,8 @@
         "rr": "romanizzazione",
         "latin": "lettere latine"
       },
-      "readingsDownloading": "Download del dizionario giapponese {{done}} / {{total}}",
-      "readingsDownloadFailed": "Impossibile scaricare il dizionario giapponese.",
+      "readingsDownloading": "Download del modello delle letture giapponesi {{done}} / {{total}}",
+      "readingsDownloadFailed": "Impossibile scaricare il modello delle letture giapponesi.",
       "readingsFailed": "Le letture in giapponese non funzionano.",
       "defaultColour": "Predefinito"
     },
@@ -2146,7 +2146,10 @@
         "groupTheirs": "Quello che dice l'altra parte",
         "groupNotes": "Note",
         "translateHint": "Disattivato = solo trascrizione"
-      }
+      },
+      "webgpuFilterHeading": "Filtro riconoscimento locale (WebGPU)",
+      "webgpuFilterLabel": "Filtra allucinazioni nel silenzio e cicli di decodifica",
+      "webgpuFilterDescription": "Salta i segmenti quasi silenziosi, interrompe i cicli Qwen3 e nasconde i tag non vocali su entrambi i lati. Disattivalo con un microfono molto basso. Ha effetto al prossimo avvio."
     },
     "general": {
       "basics": "Impostazioni di base",
@@ -2599,5 +2602,24 @@
       "showMe": "Mostrami",
       "notNow": "Non ora"
     }
+  },
+  "sessionPresets": {
+    "label": "Preset",
+    "none": "Impostazioni attuali (fuori da un preset)",
+    "saveAs": "+ Salva come preset…",
+    "hint": "Le impostazioni di questa pagina e di “Elenco parole e contesto”, salvate come insieme e cambiate con un clic. Le modifiche vengono registrate nel preset attuale.",
+    "new": "Nuovo preset…",
+    "rename": "Rinomina “{{name}}”…",
+    "delete": "Elimina “{{name}}”…",
+    "name": "Nome",
+    "save": "Salva",
+    "cancel": "Annulla",
+    "newHint": "Copia le impostazioni attuali; le modifiche successive su queste due pagine vengono registrate nel nuovo preset.",
+    "deleteConfirm": "Eliminare “{{name}}”? Le impostazioni attuali restano invariate.",
+    "deleteAction": "Elimina",
+    "full": "Puoi conservare fino a {{count}} preset.",
+    "locked": "Non è possibile cambiare preset durante una sessione.",
+    "manage": "Gestisci preset…",
+    "footerNone": "Preset"
   }
 }

@@ -1038,7 +1038,7 @@
       "accept": "Verstanden — nur nichtkommerziell",
       "acceptRestricted": "Verstanden — Lizenz akzeptieren"
     },
-    "readingsDictionary": "Lesungswörterbuch (Japanisch)",
+    "readingsDictionary": "Lesungsmodell (Japanisch)",
     "readingsDictionaryNotStored": "Wird geladen, wenn japanische Lesungen unter „Anzeige“ eingeschaltet werden.",
     "page": {
       "tag": {
@@ -1270,8 +1270,8 @@
         "rr": "Romanisierung",
         "latin": "lateinische Buchstaben"
       },
-      "readingsDownloading": "Japanisches Wörterbuch wird heruntergeladen {{done}} / {{total}}",
-      "readingsDownloadFailed": "Das japanische Wörterbuch konnte nicht heruntergeladen werden.",
+      "readingsDownloading": "Japanisches Lesungsmodell wird heruntergeladen {{done}} / {{total}}",
+      "readingsDownloadFailed": "Das japanische Lesungsmodell konnte nicht heruntergeladen werden.",
       "readingsFailed": "Die japanischen Lesungen funktionieren nicht.",
       "defaultColour": "Standard"
     },
@@ -2146,7 +2146,10 @@
         "groupTheirs": "Was die Gegenseite sagt",
         "groupNotes": "Notizen",
         "translateHint": "Aus = nur transkribieren"
-      }
+      },
+      "webgpuFilterHeading": "Lokaler Erkennungsfilter (WebGPU)",
+      "webgpuFilterLabel": "Stille-Halluzinationen und Dekodierschleifen filtern",
+      "webgpuFilterDescription": "Überspringt nahezu stille Segmente, stoppt Qwen3-Dekodierschleifen und blendet reine Nicht-Sprach-Tags auf beiden Seiten aus. Bei sehr leisem Mikrofon deaktivieren. Wirkt beim nächsten Start der Erkennung."
     },
     "general": {
       "basics": "Grundeinstellungen",
@@ -2599,5 +2602,24 @@
       "showMe": "Zeigen",
       "notNow": "Nicht jetzt"
     }
+  },
+  "sessionPresets": {
+    "label": "Voreinstellung",
+    "none": "Aktuelle Einstellungen (in keiner Voreinstellung)",
+    "saveAs": "+ Als Voreinstellung speichern…",
+    "hint": "Die Einstellungen dieser Seite und von „Wortliste und Hintergrund“, als Satz gespeichert und mit einem Klick umgeschaltet. Änderungen werden in der aktuellen Voreinstellung aufgezeichnet.",
+    "new": "Neue Voreinstellung…",
+    "rename": "„{{name}}“ umbenennen…",
+    "delete": "„{{name}}“ löschen…",
+    "name": "Name",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "newHint": "Kopiert die aktuellen Einstellungen; spätere Änderungen auf diesen beiden Seiten werden in der neuen Voreinstellung aufgezeichnet.",
+    "deleteConfirm": "„{{name}}“ löschen? Die aktuellen Einstellungen bleiben unverändert.",
+    "deleteAction": "Löschen",
+    "full": "Du kannst bis zu {{count}} Voreinstellungen behalten.",
+    "locked": "Voreinstellungen lassen sich während einer Sitzung nicht wechseln.",
+    "manage": "Voreinstellungen verwalten…",
+    "footerNone": "Voreinstellungen"
   }
 }

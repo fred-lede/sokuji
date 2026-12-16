@@ -1038,7 +1038,7 @@
       "accept": "이해했습니다 — 비상업적 사용만",
       "acceptRestricted": "이해했습니다 — 라이선스에 동의"
     },
-    "readingsDictionary": "읽는 법 사전(일본어)",
+    "readingsDictionary": "읽는 법 모델(일본어)",
     "readingsDictionaryNotStored": "표시에서 일본어 읽는 법을 켜면 다운로드됩니다.",
     "page": {
       "tag": {
@@ -1270,8 +1270,8 @@
         "rr": "로마자",
         "latin": "라틴 문자"
       },
-      "readingsDownloading": "일본어 사전 다운로드 중 {{done}} / {{total}}",
-      "readingsDownloadFailed": "일본어 사전을 다운로드하지 못했습니다.",
+      "readingsDownloading": "일본어 읽는 법 모델 다운로드 중 {{done}} / {{total}}",
+      "readingsDownloadFailed": "일본어 읽는 법 모델을 다운로드하지 못했습니다.",
       "readingsFailed": "일본어 읽는 법을 표시할 수 없습니다.",
       "defaultColour": "기본값"
     },
@@ -2146,7 +2146,10 @@
         "groupTheirs": "상대가 말하는 것",
         "groupNotes": "메모",
         "translateHint": "끄면 = 전사만"
-      }
+      },
+      "webgpuFilterHeading": "로컬 음성 인식 필터 (WebGPU)",
+      "webgpuFilterLabel": "무음 환각 및 디코딩 루프 필터링",
+      "webgpuFilterDescription": "거의 무음인 구간을 건너뛰고 Qwen3 디코딩 루프를 중지하며 비음성 태그만 있는 출력을 숨깁니다(양쪽 모두 적용). 마이크 입력이 매우 작으면 끄세요. 다음 인식 시작부터 적용됩니다."
     },
     "general": {
       "basics": "기본 설정",
@@ -2599,5 +2602,24 @@
       "showMe": "보러 가기",
       "notNow": "나중에"
     }
+  },
+  "sessionPresets": {
+    "label": "프리셋",
+    "none": "현재 설정(프리셋에 없음)",
+    "saveAs": "+ 프리셋으로 저장…",
+    "hint": "이 페이지와 “단어 목록 및 배경”의 설정을 한 세트로 저장하고 한 번의 클릭으로 전환합니다. 변경 사항은 현재 프리셋에 자동으로 기록됩니다.",
+    "new": "새 프리셋…",
+    "rename": "“{{name}}” 이름 바꾸기…",
+    "delete": "“{{name}}” 삭제…",
+    "name": "이름",
+    "save": "저장",
+    "cancel": "취소",
+    "newHint": "현재 설정을 복사합니다. 이후 이 두 페이지에서 바꾸는 내용은 새 프리셋에 기록됩니다.",
+    "deleteConfirm": "“{{name}}”을(를) 삭제할까요? 현재 설정은 그대로 유지됩니다.",
+    "deleteAction": "삭제",
+    "full": "프리셋은 최대 {{count}}개까지 저장할 수 있습니다.",
+    "locked": "세션 중에는 프리셋을 전환할 수 없습니다.",
+    "manage": "프리셋 관리…",
+    "footerNone": "프리셋"
   }
 }

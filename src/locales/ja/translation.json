@@ -1087,7 +1087,7 @@
       "accept": "理解しました — 非商用のみ",
       "acceptRestricted": "理解しました — ライセンスに同意する"
     },
-    "readingsDictionary": "読み辞書（日本語）",
+    "readingsDictionary": "読みモデル（日本語）",
     "readingsDictionaryNotStored": "「表示」で日本語の読みをオンにするとダウンロードされます。",
     "page": {
       "tag": {
@@ -1270,8 +1270,8 @@
         "rr": "ローマ字",
         "latin": "ラテン文字"
       },
-      "readingsDownloading": "日本語辞書をダウンロード中 {{done}} / {{total}}",
-      "readingsDownloadFailed": "日本語辞書をダウンロードできませんでした。",
+      "readingsDownloading": "日本語の読みモデルをダウンロード中 {{done}} / {{total}}",
+      "readingsDownloadFailed": "日本語の読みモデルをダウンロードできませんでした。",
       "readingsFailed": "日本語の読みを表示できません。",
       "defaultColour": "デフォルト"
     },
@@ -2146,7 +2146,10 @@
         "groupTheirs": "相手の発言",
         "groupNotes": "メモ",
         "translateHint": "オフ＝文字起こしのみ"
-      }
+      },
+      "webgpuFilterHeading": "ローカル音声認識フィルター（WebGPU）",
+      "webgpuFilterLabel": "無音時の誤認識とデコードループを抑制",
+      "webgpuFilterDescription": "ほぼ無音の区間を除外し、Qwen3 の繰り返しループを停止し、非音声タグのみの出力を非表示にします（両側対象）。マイク音量が非常に小さい場合はオフにしてください。次回開始時から反映されます。"
     },
     "general": {
       "basics": "基本設定",
@@ -2599,5 +2602,24 @@
       "showMe": "見てみる",
       "notNow": "後で"
     }
+  },
+  "sessionPresets": {
+    "label": "プリセット",
+    "none": "現在の設定（プリセット外）",
+    "saveAs": "＋ プリセットとして保存…",
+    "hint": "このページと「単語リストと背景」の設定をひとまとめにして保存し、ワンクリックで切り替えます。変更は現在のプリセットに自動で記録されます。",
+    "new": "新しいプリセット…",
+    "rename": "「{{name}}」の名前を変更…",
+    "delete": "「{{name}}」を削除…",
+    "name": "名前",
+    "save": "保存",
+    "cancel": "キャンセル",
+    "newHint": "現在の設定をコピーします。この2ページでの以降の変更は新しいプリセットに記録されます。",
+    "deleteConfirm": "「{{name}}」を削除しますか？現在の設定はそのまま残ります。",
+    "deleteAction": "削除",
+    "full": "プリセットは最大 {{count}} 件まで保存できます。",
+    "locked": "セッション中はプリセットを切り替えられません。",
+    "manage": "プリセットを管理…",
+    "footerNone": "プリセット"
   }
 }

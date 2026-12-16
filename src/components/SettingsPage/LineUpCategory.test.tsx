@@ -1878,6 +1878,18 @@ describe('the notes card', () => {
     render(<LineUpCategory locked={false} />);
     expect(screen.queryByRole('combobox', { name: 'Notes' })).toBeNull();
   });
+
+  // The extension has no notes card and writes no notes: with an OpenAI key stored, OpenAI's text model still
+  // translates there, so the notes' readiness check must not run (it would list the models and send a probe).
+  it('runs no notes readiness check in the extension, though an OpenAI key is stored', async () => {
+    env.electron = false;
+    authState.signedIn = false;
+    openAiKey();
+    render(<LineUpCategory locked={false} />);
+    await settle();
+    expect(screen.queryByRole('combobox', { name: 'Notes' })).toBeNull();
+    expect(notesCheck.asked).toEqual([]);
+  });
   // Text models, part C: Gemini's text model and a compatible service write the notes too.
   it("offers Gemini's text model with its key and its line; a choice sets the notes stage and checks it", async () => {
     baseSelect.rich = true;
@@ -2076,5 +2088,47 @@ describe('the notice that leads from the WASM/WebGPU engine to the native one', 
     render(<LineUpCategory locked />);
     expect(notice()).toHaveTextContent(NOTICE);
     expect(screen.getByRole('button', { name: SWITCH })).toBeDisabled();
+  });
+});
+
+// #968's filter for the WebGPU recognizers: in "This device" transcription options, after its turn detection, and
+// nowhere else (owner, 2026-12-15).
+describe('languages and line-up — the WebGPU recognition filter', () => {
+  const FILTER = 'Filter silence hallucinations and decode loops';
+  const transcriptionCard = () => screen.getByRole('combobox', { name: 'Transcription' }).closest('.lineup-stage') as HTMLElement;
+  afterEach(() => { useAudioStore.setState({ webgpuHallucinationFilter: true }); });
+
+  it('is in This device transcription options, after the turn detection, on by default, and saved to the audio settings', () => {
+    useLineUpStore.setState({ lineUp: { transcription: 'local_inference', translation: 'bing', speech: 'edge', summarisation: null }, stored: true });
+    runsOn('local_inference');
+    useAudioStore.setState({ webgpuHallucinationFilter: true });
+    render(<LineUpCategory locked={false} />);
+    expect(screen.queryByRole('switch', { name: FILTER })).toBeNull();
+    fireEvent.click(within(transcriptionCard()).getByRole('button', { name: /options/ }));
+    const toggle = within(transcriptionCard()).getByRole('switch', { name: FILTER });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    const tuning = document.getElementById('turn-detection-tuning-section')!;
+    const section = document.getElementById('webgpu-hallucination-filter-section')!;
+    expect(tuning.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(useAudioStore.getState().webgpuHallucinationFilter).toBe(false);
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('is locked during a session, as the rest of the line-up', () => {
+    useLineUpStore.setState({ lineUp: { transcription: 'local_inference', translation: 'bing', speech: 'edge', summarisation: null }, stored: true });
+    runsOn('local_inference');
+    render(<LineUpCategory locked />);
+    fireEvent.click(within(transcriptionCard()).getByRole('button', { name: /options/ }));
+    fireEvent.click(within(transcriptionCard()).getByRole('switch', { name: FILTER }));
+    expect(useAudioStore.getState().webgpuHallucinationFilter).toBe(true);
+  });
+
+  it('is not offered when another service transcribes, even with This device translating', () => {
+    useLineUpStore.setState({ lineUp: { transcription: 'soniox', translation: 'local_inference', speech: 'edge', summarisation: null }, stored: true });
+    runsOn('soniox');
+    render(<LineUpCategory locked={false} />);
+    for (const fold of screen.queryAllByRole('button', { name: /options$/ })) fireEvent.click(fold);
+    expect(screen.queryByRole('switch', { name: FILTER })).toBeNull();
   });
 });

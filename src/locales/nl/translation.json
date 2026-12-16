@@ -1038,7 +1038,7 @@
       "accept": "Begrepen — alleen niet-commercieel",
       "acceptRestricted": "Begrepen — licentie accepteren"
     },
-    "readingsDictionary": "Woordenboek met lezingen (Japans)",
+    "readingsDictionary": "Model voor lezingen (Japans)",
     "readingsDictionaryNotStored": "Wordt gedownload als je Japanse lezingen aanzet bij Weergave.",
     "page": {
       "tag": {
@@ -1270,8 +1270,8 @@
         "rr": "romanisering",
         "latin": "Latijnse letters"
       },
-      "readingsDownloading": "Japans woordenboek downloaden {{done}} / {{total}}",
-      "readingsDownloadFailed": "Het Japanse woordenboek kon niet worden gedownload.",
+      "readingsDownloading": "Japans model voor lezingen downloaden {{done}} / {{total}}",
+      "readingsDownloadFailed": "Het Japanse model voor lezingen kon niet worden gedownload.",
       "readingsFailed": "De Japanse leesvormen werken niet.",
       "defaultColour": "Standaard"
     },
@@ -2146,7 +2146,10 @@
         "groupTheirs": "Wat de andere kant zegt",
         "groupNotes": "Notities",
         "translateHint": "Uit = alleen transcriberen"
-      }
+      },
+      "webgpuFilterHeading": "Lokaal herkenningsfilter (WebGPU)",
+      "webgpuFilterLabel": "Stilte-hallucinaties en decodeerlussen filteren",
+      "webgpuFilterDescription": "Slaat vrijwel stille segmenten over, stopt Qwen3-lussen en verbergt niet-spraaktags aan beide kanten. Schakel uit bij een erg zachte microfoon. Geldt vanaf de volgende start."
     },
     "general": {
       "basics": "Basisinstellingen",
@@ -2599,5 +2602,24 @@
       "showMe": "Laat zien",
       "notNow": "Niet nu"
     }
+  },
+  "sessionPresets": {
+    "label": "Voorinstelling",
+    "none": "Huidige instellingen (niet in een voorinstelling)",
+    "saveAs": "+ Opslaan als voorinstelling…",
+    "hint": "De instellingen van deze pagina en van “Woordenlijst en achtergrond”, als set opgeslagen en met één klik te wisselen. Wijzigingen worden vastgelegd in de huidige voorinstelling.",
+    "new": "Nieuwe voorinstelling…",
+    "rename": "“{{name}}” hernoemen…",
+    "delete": "“{{name}}” verwijderen…",
+    "name": "Naam",
+    "save": "Opslaan",
+    "cancel": "Annuleren",
+    "newHint": "Kopieert de huidige instellingen; latere wijzigingen op deze twee pagina’s worden vastgelegd in de nieuwe voorinstelling.",
+    "deleteConfirm": "“{{name}}” verwijderen? De huidige instellingen blijven zoals ze zijn.",
+    "deleteAction": "Verwijderen",
+    "full": "Je kunt maximaal {{count}} voorinstellingen bewaren.",
+    "locked": "Voorinstellingen kunnen niet worden gewisseld tijdens een sessie.",
+    "manage": "Voorinstellingen beheren…",
+    "footerNone": "Voorinstellingen"
   }
 }

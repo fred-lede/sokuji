@@ -1038,7 +1038,7 @@
       "accept": "Entendido: solo uso no comercial",
       "acceptRestricted": "Entendido: acepto la licencia"
     },
-    "readingsDictionary": "Diccionario de lecturas (japonés)",
+    "readingsDictionary": "Modelo de lecturas (japonés)",
     "readingsDictionaryNotStored": "Se descarga al activar las lecturas en japonés en Visualización.",
     "page": {
       "tag": {
@@ -1270,8 +1270,8 @@
         "rr": "romanización",
         "latin": "letras latinas"
       },
-      "readingsDownloading": "Descargando el diccionario de japonés {{done}} / {{total}}",
-      "readingsDownloadFailed": "No se pudo descargar el diccionario de japonés.",
+      "readingsDownloading": "Descargando el modelo de lecturas de japonés {{done}} / {{total}}",
+      "readingsDownloadFailed": "No se pudo descargar el modelo de lecturas de japonés.",
       "readingsFailed": "La lectura en japonés no funciona.",
       "defaultColour": "Predeterminado"
     },
@@ -2146,7 +2146,10 @@
         "groupTheirs": "Lo que dice la otra parte",
         "groupNotes": "Notas",
         "translateHint": "Desactivado = solo transcribir"
-      }
+      },
+      "webgpuFilterHeading": "Filtro de reconocimiento local (WebGPU)",
+      "webgpuFilterLabel": "Filtrar alucinaciones en silencio y bucles de decodificación",
+      "webgpuFilterDescription": "Omite segmentos casi silenciosos, detiene bucles de Qwen3 y oculta etiquetas sin voz en ambos lados. Desactívalo si usas un micrófono muy bajo. Se aplica la próxima vez que inicie el reconocimiento."
     },
     "general": {
       "basics": "Lo básico",
@@ -2599,5 +2602,24 @@
       "showMe": "Muéstrame",
       "notNow": "Ahora no"
     }
+  },
+  "sessionPresets": {
+    "label": "Ajuste",
+    "none": "Ajustes actuales (sin preajuste)",
+    "saveAs": "+ Guardar como preajuste…",
+    "hint": "Los ajustes de esta página y de «Lista de palabras y contexto», guardados como un conjunto y cambiados con un clic. Los cambios se registran en el preajuste actual.",
+    "new": "Nuevo preajuste…",
+    "rename": "Cambiar nombre de «{{name}}»…",
+    "delete": "Eliminar «{{name}}»…",
+    "name": "Nombre",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "newHint": "Copia los ajustes actuales; los cambios posteriores en estas dos páginas se registran en el nuevo preajuste.",
+    "deleteConfirm": "¿Eliminar «{{name}}»? Los ajustes actuales se quedan como están.",
+    "deleteAction": "Eliminar",
+    "full": "Puedes guardar hasta {{count}} preajustes.",
+    "locked": "Los preajustes no se pueden cambiar durante una sesión.",
+    "manage": "Gestionar preajustes…",
+    "footerNone": "Preajustes"
   }
 }

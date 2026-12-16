@@ -1038,7 +1038,7 @@
       "accept": "Saya faham — bukan komersial sahaja",
       "acceptRestricted": "Saya faham — saya menerima lesen ini"
     },
-    "readingsDictionary": "Kamus bacaan (Jepun)",
+    "readingsDictionary": "Model bacaan (Jepun)",
     "readingsDictionaryNotStored": "Dimuat turun apabila bacaan Jepun dihidupkan dalam Paparan.",
     "page": {
       "tag": {
@@ -1270,8 +1270,8 @@
         "rr": "romanisasi",
         "latin": "huruf Latin"
       },
-      "readingsDownloading": "Memuat turun kamus bahasa Jepun {{done}} / {{total}}",
-      "readingsDownloadFailed": "Kamus bahasa Jepun tidak dapat dimuat turun.",
+      "readingsDownloading": "Memuat turun model bacaan bahasa Jepun {{done}} / {{total}}",
+      "readingsDownloadFailed": "Model bacaan bahasa Jepun tidak dapat dimuat turun.",
       "readingsFailed": "Bacaan bahasa Jepun tidak berfungsi.",
       "defaultColour": "Lalai"
     },
@@ -2146,7 +2146,10 @@
         "groupTheirs": "Apa yang dikatakan pihak lain",
         "groupNotes": "Nota",
         "translateHint": "Mati = hanya salin pertuturan"
-      }
+      },
+      "webgpuFilterHeading": "Penapis pengecaman setempat (WebGPU)",
+      "webgpuFilterLabel": "Tapis halusinasi senyap dan gelung nyahkod",
+      "webgpuFilterDescription": "Melangkau segmen hampir senyap, menghentikan gelung Qwen3 dan menyembunyikan tag bukan pertuturan untuk kedua-dua pihak. Matikan jika mikrofon sangat perlahan. Berkuat kuasa pada permulaan seterusnya."
     },
     "general": {
       "basics": "Tetapan asas",
@@ -2599,5 +2602,24 @@
       "showMe": "Tunjukkan",
       "notNow": "Bukan sekarang"
     }
+  },
+  "sessionPresets": {
+    "label": "Pratetap",
+    "none": "Tetapan semasa (tiada dalam pratetap)",
+    "saveAs": "+ Simpan sebagai pratetap…",
+    "hint": "Tetapan halaman ini dan “Senarai perkataan dan latar”, disimpan sebagai satu set dan ditukar dengan satu klik. Perubahan direkodkan dalam pratetap semasa.",
+    "new": "Pratetap baharu…",
+    "rename": "Namakan semula “{{name}}”…",
+    "delete": "Padam “{{name}}”…",
+    "name": "Nama",
+    "save": "Simpan",
+    "cancel": "Batal",
+    "newHint": "Menyalin tetapan semasa; perubahan seterusnya pada dua halaman ini direkodkan dalam pratetap baharu.",
+    "deleteConfirm": "Padam “{{name}}”? Tetapan semasa kekal seperti sedia ada.",
+    "deleteAction": "Padam",
+    "full": "Anda boleh menyimpan sehingga {{count}} pratetap.",
+    "locked": "Pratetap tidak boleh ditukar semasa sesi.",
+    "manage": "Urus pratetap…",
+    "footerNone": "Pratetap"
   }
 }

@@ -1038,7 +1038,7 @@
       "accept": "Tôi hiểu — chỉ dùng phi thương mại",
       "acceptRestricted": "Tôi hiểu — chấp nhận giấy phép"
     },
-    "readingsDictionary": "Từ điển cách đọc (tiếng Nhật)",
+    "readingsDictionary": "Mô hình cách đọc (tiếng Nhật)",
     "readingsDictionaryNotStored": "Được tải xuống khi bật cách đọc tiếng Nhật trong Hiển thị.",
     "page": {
       "tag": {
@@ -1270,8 +1270,8 @@
         "rr": "phiên âm La-tinh",
         "latin": "chữ cái La-tinh"
       },
-      "readingsDownloading": "Đang tải từ điển tiếng Nhật {{done}} / {{total}}",
-      "readingsDownloadFailed": "Không thể tải từ điển tiếng Nhật.",
+      "readingsDownloading": "Đang tải mô hình cách đọc tiếng Nhật {{done}} / {{total}}",
+      "readingsDownloadFailed": "Không thể tải mô hình cách đọc tiếng Nhật.",
       "readingsFailed": "Cách đọc tiếng Nhật không hoạt động.",
       "defaultColour": "Mặc định"
     },
@@ -2146,7 +2146,10 @@
         "groupTheirs": "Điều bên kia nói",
         "groupNotes": "Ghi chú",
         "translateHint": "Tắt = chỉ chép lời"
-      }
+      },
+      "webgpuFilterHeading": "Bộ lọc nhận dạng cục bộ (WebGPU)",
+      "webgpuFilterLabel": "Lọc ảo giác khi im lặng và vòng lặp giải mã",
+      "webgpuFilterDescription": "Bỏ qua đoạn gần như im lặng, dừng vòng lặp giải mã Qwen3 và ẩn thẻ phi ngôn ngữ cho cả hai phía. Tắt nếu bạn dùng micro quá nhỏ. Có hiệu lực ở lần nhận dạng tiếp theo."
     },
     "general": {
       "basics": "Cài đặt cơ bản",
@@ -2599,5 +2602,24 @@
       "showMe": "Xem ngay",
       "notNow": "Để sau"
     }
+  },
+  "sessionPresets": {
+    "label": "Cài đặt sẵn",
+    "none": "Cài đặt hiện tại (không thuộc cài đặt sẵn nào)",
+    "saveAs": "+ Lưu thành cài đặt sẵn…",
+    "hint": "Các cài đặt của trang này và của “Danh sách từ và bối cảnh”, được lưu thành một bộ và chuyển bằng một cú nhấp. Các thay đổi được ghi vào cài đặt sẵn hiện tại.",
+    "new": "Cài đặt sẵn mới…",
+    "rename": "Đổi tên “{{name}}”…",
+    "delete": "Xóa “{{name}}”…",
+    "name": "Tên",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "newHint": "Sao chép các cài đặt hiện tại; các thay đổi sau đó trên hai trang này được ghi vào cài đặt sẵn mới.",
+    "deleteConfirm": "Xóa “{{name}}”? Các cài đặt hiện tại được giữ nguyên.",
+    "deleteAction": "Xóa",
+    "full": "Bạn có thể giữ tối đa {{count}} cài đặt sẵn.",
+    "locked": "Không thể chuyển cài đặt sẵn trong một phiên.",
+    "manage": "Quản lý cài đặt sẵn…",
+    "footerNone": "Cài đặt sẵn"
   }
 }

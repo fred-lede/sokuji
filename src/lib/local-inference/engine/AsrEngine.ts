@@ -4,8 +4,8 @@
  *
  * Supports multiple worker backends:
  * - sherpa-onnx (classic Worker): VAD + OfflineRecognizer via Emscripten/WASM
- * - whisper-webgpu, qwen3-asr-webgpu, cohere-transcribe-webgpu, voxtral-3b-webgpu and
- *   granite-speech-webgpu (module Workers): they run no VAD. The turn detector cuts the turns and sends
+ * - whisper-webgpu, qwen3-asr-webgpu, cohere-transcribe-webgpu, cohere-transcribe-v2-webgpu,
+ *   voxtral-3b-webgpu and granite-speech-webgpu (module Workers): they run no VAD. The turn detector cuts the turns and sends
  *   each segment on the segment port this engine hands them at init; the engine only relays their
  *   results, partials and drained marks, and the epoch's `stop`.
  */
@@ -65,7 +65,13 @@ export class AsrEngine {
    * @param segmentPort - The turn detector's segments for a WebGPU recognizer, transferred with its init message
    * @returns Promise that resolves with load time when ready
    */
-  async init(modelId: string, language?: string, taskConfig?: { task: 'transcribe' | 'translate'; targetLanguage?: string }, segmentPort?: MessagePort): Promise<{ loadTimeMs: number }> {
+  async init(
+    modelId: string,
+    language?: string,
+    taskConfig?: { task: 'transcribe' | 'translate'; targetLanguage?: string },
+    segmentPort?: MessagePort,
+    filterHallucinations = true,
+  ): Promise<{ loadTimeMs: number }> {
     const model = getManifestEntry(modelId);
     if (!model || model.type !== 'asr') {
       const available = getManifestByType('asr').map(m => m.id).join(', ');
@@ -155,6 +161,11 @@ export class AsrEngine {
             new URL('../workers/cohere-transcribe-webgpu.worker.ts', import.meta.url),
             { type: 'module' },
           );
+        case 'cohere-transcribe-v2-webgpu':
+          return new Worker(
+            new URL('../workers/cohere-transcribe-v2-webgpu.worker.ts', import.meta.url),
+            { type: 'module' },
+          );
         case 'voxtral-3b-webgpu':
           return new Worker(
             new URL('../workers/voxtral-3b-webgpu.worker.ts', import.meta.url),
@@ -226,7 +237,7 @@ export class AsrEngine {
     // between `new WorkerSession(...)` above and any `session.start(...)`
     // call below, on any path.
     let ready: { loadTimeMs: number };
-    if (workerType === 'whisper-webgpu' || workerType === 'cohere-transcribe-webgpu' || workerType === 'voxtral-3b-webgpu' || workerType === 'qwen3-asr-webgpu') {
+    if (workerType === 'whisper-webgpu' || workerType === 'cohere-transcribe-webgpu' || workerType === 'cohere-transcribe-v2-webgpu' || workerType === 'voxtral-3b-webgpu' || workerType === 'qwen3-asr-webgpu') {
       ready = await session.start({
         type: 'init',
         fileUrls,
@@ -235,6 +246,7 @@ export class AsrEngine {
         dtype,
         ortWasmBaseUrl: new URL('./wasm/ort/', window.location.href).href,
         segmentPort,
+        filterHallucinations,
       }, [segmentPort]);
     } else if (workerType === 'granite-speech-webgpu') {
       ready = await session.start({
@@ -247,6 +259,7 @@ export class AsrEngine {
         dtype,
         ortWasmBaseUrl: new URL('./wasm/ort/', window.location.href).href,
         segmentPort,
+        filterHallucinations,
       }, [segmentPort]);
     } else {
       // sherpa-onnx: dataFileUrls/dataPackageMetadata were loaded above,

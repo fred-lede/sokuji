@@ -7,11 +7,13 @@ import { useLoadSettings } from '../stores/settingsStore';
 import { useSubtitleStore } from '../stores/subtitleStore';
 import { useConversationDisplayStore } from '../stores/conversationDisplayStore';
 import { useFocusViewStore } from '../stores/focusViewStore';
+import { useNewItemHighlightStore } from '../stores/newItemHighlightStore';
 import { useSetupStore } from '../stores/setupStore';
 import { SettingsInitializer } from '../components/SettingsInitializer/SettingsInitializer';
 import AuthOverlay from '../components/Auth/AuthOverlay';
 import { AppSessionRoot } from '../app/AppSessionRoot';
 import { loadSessionStores } from '../app/loadStores';
+import { usePresetStore } from '../lib/presets/store';
 import { watchDevices } from '../lib/audio/deviceWatch';
 import { requestForSync, startNativeOutputs } from '../lib/audio/nativeOutputs';
 import { bindReadings } from '../app/readings';
@@ -25,6 +27,9 @@ export function Home() {
 
   // Refresh audio devices and load settings when component mounts
   useEffect(() => {
+    // The session presets first: their recorder hears every setting written from here on, the loads' own included.
+    void usePresetStore.getState().load();
+
     // What the system says each output is (spec 2026-11-05 §6), joined into the
     // device list by a sync whenever the answer changes; stale reads unknown
     // at once. Electron only: the extension runs this page too, but has no
@@ -41,13 +46,14 @@ export function Home() {
     });
 
     console.info('[Home] Loading settings');
-    // Hydrate settingsStore, subtitleStore, conversationDisplayStore, focusViewStore and setup in parallel from persisted
-    // storage.
+    // Hydrate settingsStore, subtitleStore, conversationDisplayStore, focusViewStore, newItemHighlightStore and setup
+    // in parallel from persisted storage.
     Promise.all([
       loadSettings(),
       useSubtitleStore.getState().hydrate(),
       useConversationDisplayStore.getState().hydrate(),
       useFocusViewStore.getState().hydrate(),
+      useNewItemHighlightStore.getState().hydrate(),
       useSetupStore.getState().hydrate(),
     ]).then(() => {
       // The feature prompts (desktop), told whether this user ran the app before: read right after hydration, before

@@ -56,5 +56,7 @@ describe('audio', () => {
     expect(container.firstElementChild?.textContent).toMatch(/^Microphone, speech and the other side's audio/);
     expect(getAllByTestId(/microphone|speech|their-audio/).map((e) => e.dataset.testid)).toEqual(['microphone', 'speech', 'their-audio']);
     expect(queryByRole('group', { name: 'Translation mode' })).toBeNull();
+    // The WebGPU recognizers' filter is in "This device" transcription options now (owner, 2026-12-15), not here.
+    expect(queryByRole('switch', { name: 'Filter silence hallucinations and decode loops' })).toBeNull();
   });
 });

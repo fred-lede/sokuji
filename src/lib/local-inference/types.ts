@@ -93,6 +93,8 @@ export interface WhisperAsrInitMessage {
   ortWasmBaseUrl?: string;
   /** The turn detector's segments for this recognizer (transferred): one ordered port, the worker's `SegmentInbox`. */
   segmentPort: MessagePort;
+  /** Filter near-silent segments, Qwen3 decode loops, and non-speech-only outputs. Absent means true. */
+  filterHallucinations?: boolean;
 }
 
 /**
@@ -103,7 +105,7 @@ export interface WhisperAsrInitMessage {
  */
 export type Qwen3AsrInitMessage = WhisperAsrInitMessage;
 
-export type AsrWorkerInMessage = AsrInitMessage | WhisperAsrInitMessage | VoxtralAsrInitMessage | Voxtral3BAsrInitMessage | CohereTranscribeAsrInitMessage | GraniteSpeechInitMessage | AsrAudioMessage | AsrStopMessage | AsrDisposeMessage;
+export type AsrWorkerInMessage = AsrInitMessage | WhisperAsrInitMessage | VoxtralAsrInitMessage | Voxtral3BAsrInitMessage | CohereTranscribeAsrInitMessage | CohereTranscribeV2AsrInitMessage | GraniteSpeechInitMessage | AsrAudioMessage | AsrStopMessage | AsrDisposeMessage;
 
 // ─── ASR Worker Messages (Worker → Main) ─────────────────────────────────────
 
@@ -227,6 +229,13 @@ export interface CohereTranscribeAsrInitMessage {
   ortWasmBaseUrl?: string;
   /** The turn detector's segments for this recognizer (transferred). */
   segmentPort: MessagePort;
+  /** Filter near-silent segments and non-speech-only outputs. Absent means true. */
+  filterHallucinations?: boolean;
+}
+
+export interface CohereTranscribeV2AsrInitMessage extends CohereTranscribeAsrInitMessage {
+  /** Transcript style: `'clean'` (default, removes filler words/disfluencies) or `'verbatim'`. */
+  transcriptMode?: 'clean' | 'verbatim';
 }
 
 export interface Voxtral3BAsrInitMessage {
@@ -243,6 +252,8 @@ export interface Voxtral3BAsrInitMessage {
   ortWasmBaseUrl?: string;
   /** The turn detector's segments for this recognizer (transferred). */
   segmentPort: MessagePort;
+  /** Filter near-silent segments and non-speech-only outputs. Absent means true. */
+  filterHallucinations?: boolean;
 }
 
 export interface GraniteSpeechInitMessage {
@@ -263,6 +274,8 @@ export interface GraniteSpeechInitMessage {
   ortWasmBaseUrl?: string;
   /** The turn detector's segments for this recognizer (transferred). */
   segmentPort: MessagePort;
+  /** Filter near-silent segments and non-speech-only outputs. Absent means true. */
+  filterHallucinations?: boolean;
 }
 
 // ─── Streaming ASR Worker Messages (Worker → Main) ──────────────────────────

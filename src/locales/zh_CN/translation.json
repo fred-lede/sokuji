@@ -1087,7 +1087,7 @@
       "accept": "我已了解——仅限非商业用途",
       "acceptRestricted": "我已了解——接受该许可"
     },
-    "readingsDictionary": "读音词典（日语）",
+    "readingsDictionary": "读音模型（日语）",
     "readingsDictionaryNotStored": "在“显示”里打开日语读音时下载。",
     "page": {
       "tag": {
@@ -1270,8 +1270,8 @@
         "rr": "罗马字",
         "latin": "拉丁字母"
       },
-      "readingsDownloading": "正在下载日语词典 {{done}} / {{total}}",
-      "readingsDownloadFailed": "日语词典下载失败。",
+      "readingsDownloading": "正在下载日语读音模型 {{done}} / {{total}}",
+      "readingsDownloadFailed": "日语读音模型下载失败。",
       "readingsFailed": "日语读音无法显示。",
       "defaultColour": "默认"
     },
@@ -2146,7 +2146,10 @@
         "groupTheirs": "对方说的",
         "groupNotes": "纪要",
         "translateHint": "关掉＝只转写"
-      }
+      },
+      "webgpuFilterHeading": "本地语音识别过滤（WebGPU）",
+      "webgpuFilterLabel": "过滤静音幻觉与解码循环",
+      "webgpuFilterDescription": "跳过近乎静音的片段、中止 Qwen3 重复循环并隐藏仅含非语音标签的输出（双方均生效）。如果你的麦克风音量很低，请关闭此项。下次开始识别时生效。"
     },
     "general": {
       "basics": "基本设置",
@@ -2599,5 +2602,24 @@
       "showMe": "去看看",
       "notNow": "知道了"
     }
+  },
+  "sessionPresets": {
+    "label": "预设",
+    "none": "当前设置（不在预设里）",
+    "saveAs": "＋ 存为预设…",
+    "hint": "这一页和「词表与背景」的设置，存成一组，一键切换。改动会自动记在当前预设里。",
+    "new": "新建预设…",
+    "rename": "重命名「{{name}}」…",
+    "delete": "删除「{{name}}」…",
+    "name": "名称",
+    "save": "保存",
+    "cancel": "取消",
+    "newHint": "复制现在的设置，之后在这两页的改动会记在新预设里。",
+    "deleteConfirm": "删除「{{name}}」？现在的设置保持不变。",
+    "deleteAction": "删除",
+    "full": "最多保存 {{count}} 个预设。",
+    "locked": "会话中无法切换预设",
+    "manage": "管理预设…",
+    "footerNone": "预设"
   }
 }

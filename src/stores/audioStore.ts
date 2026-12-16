@@ -22,7 +22,7 @@ export type AudioMode = 'speaker' | 'participant' | 'both';
 export type OtherSide = 'meeting' | 'beside';
 
 // Storage keys for persisting audio device preferences
-const STORAGE_KEYS = {
+export const STORAGE_KEYS = {
   SELECTED_INPUT_DEVICE_ID: 'audio.selectedInputDeviceId',
   SELECTED_MONITOR_DEVICE_ID: 'audio.selectedMonitorDeviceId',
   // The chosen application, stored by a restart-stable key rather than by
@@ -33,6 +33,7 @@ const STORAGE_KEYS = {
   IS_NOISE_SUPPRESS_ENABLED: 'audio.isNoiseSuppressEnabled',
   NOISE_SUPPRESSION_MODE: 'audio.noiseSuppressionMode',
   ECHO_CANCELLATION_MODE: 'audio.echoCancellationMode',
+  WEBGPU_HALLUCINATION_FILTER: 'audio.webgpuHallucinationFilter',
   IS_REAL_VOICE_PASSTHROUGH_ENABLED: 'audio.isRealVoicePassthroughEnabled',
   REAL_VOICE_PASSTHROUGH_VOLUME: 'audio.realVoicePassthroughVolume',
   IS_SYSTEM_AUDIO_CAPTURE_ENABLED: 'audio.isSystemAudioCaptureEnabled',
@@ -49,7 +50,7 @@ const STORAGE_KEYS = {
 };
 
 /** Per outlet (spec 2026-10-10 §3): `audio.outlet.<name>.device` and `.channel`. */
-const outletKey = (name: OutletName, field: 'device' | 'channel') => `audio.outlet.${name}.${field}`;
+export const outletKey = (name: OutletName, field: 'device' | 'channel') => `audio.outlet.${name}.${field}`;
 const defaultOutlets = (): Record<OutletName, OutletChoice> => ({ other: { ...DEFAULT_OUTLET_CHOICE }, me: { ...DEFAULT_OUTLET_CHOICE }, them: { ...DEFAULT_OUTLET_CHOICE } });
 
 export interface AudioDevice {
@@ -124,6 +125,8 @@ interface AudioStore {
   realVoicePassthroughVolume: number;
   noiseSuppressionMode: NoiseSuppressionMode;
   echoCancellationMode: EchoCancellationMode;
+  /** Filter near-silent segments, Qwen3 decode loops, and non-speech-only outputs in WebGPU local recognition. On by default. */
+  webgpuHallucinationFilter: boolean;
 
   // Symmetric mode + per-channel mute flags
   mode: AudioMode;
@@ -170,6 +173,7 @@ interface AudioStore {
   setRealVoicePassthroughVolume: (volume: number) => void;
   setNoiseSuppressionMode: (mode: NoiseSuppressionMode) => void;
   setEchoCancellationMode: (mode: EchoCancellationMode) => void;
+  setWebgpuHallucinationFilter: (enabled: boolean) => void;
   setIsLoading: (loading: boolean) => void;
 
   // Mode + mute setters
@@ -194,7 +198,13 @@ interface AudioStore {
    * application missing from the fresh list is kept and listed. A call while one runs joins it; a failure changes nothing.
    */
   readParticipantSources: () => Promise<void>;
-  refreshDevices: () => Promise<{ defaultInputDevice: AudioDevice | null; defaultMonitorDevice: AudioDevice | null }>;
+  /**
+   * Lists the devices and reads the saved choices and audio settings (start-up, the refresh buttons). `reread`: a
+   * session preset was applied, so the saved devices and application decide, not the ones selected before (a saved
+   * one not plugged in falls to the default and stays saved); the refresh buttons do not spin and the microphone is
+   * not warmed up.
+   */
+  refreshDevices: (options?: { reread?: boolean }) => Promise<{ defaultInputDevice: AudioDevice | null; defaultMonitorDevice: AudioDevice | null }>;
   /**
    * Follows the OS (spec 2026-10-04 §1): re-lists the devices and applies the choice. Never persists, never mutes, never prompts.
    * `retryUnusable`: the OS reported a change (`devicechange`, the audio system recovering), so every unusable mark is cleared and the user's device tried again.
@@ -288,6 +298,23 @@ function participantListing(
   return { participantSources: sources, selectedParticipantSource: DEFAULT_PARTICIPANT_SOURCE };
 }
 
+/**
+ * What the audio store holds before anything is stored. One object: the store's initial state spreads it and a
+ * session preset reads its fallbacks from it, so the two cannot drift.
+ */
+export const AUDIO_SETTING_DEFAULTS = {
+  mode: 'speaker' as AudioMode,
+  otherSide: 'meeting' as OtherSide,
+  isMicMuted: false,
+  isMonitorMuted: true, // opt-in audio
+  isParticipantMuted: false,
+  noiseSuppressionMode: 'enhanced' as NoiseSuppressionMode,
+  echoCancellationMode: 'all' as EchoCancellationMode,
+  isRealVoicePassthroughEnabled: false,
+  realVoicePassthroughVolume: 0.2,
+  webgpuHallucinationFilter: true,
+};
+
 const useAudioStore = create<AudioStore>()(
   subscribeWithSelector((set, get) => ({
     // Initial state
@@ -306,19 +333,11 @@ const useAudioStore = create<AudioStore>()(
     defaultOutputForm: unknownForm(),
     nativeFormsCurrent: false,
     isLoading: true,
-    isRealVoicePassthroughEnabled: false,
-    realVoicePassthroughVolume: 0.2,
-    noiseSuppressionMode: 'enhanced' as NoiseSuppressionMode,
-    echoCancellationMode: 'all' as EchoCancellationMode,
+    ...AUDIO_SETTING_DEFAULTS,
 
     // Mode + per-channel mute flags
-    mode: 'speaker' as AudioMode,
-    otherSide: 'meeting' as OtherSide,
     bothPopoverSeen: false,
     outlets: defaultOutlets(),
-    isMicMuted: false,      // default: mic unmuted
-    isMonitorMuted: true,   // default: monitor off (opt-in audio)
-    isParticipantMuted: false, // default: participant unmuted
     participantTapAudioSeen: false,
     participantCaptureWidened: false,
 
@@ -391,6 +410,11 @@ const useAudioStore = create<AudioStore>()(
     setEchoCancellationMode: (mode) => {
       set({ echoCancellationMode: mode });
       void persistSetting(STORAGE_KEYS.ECHO_CANCELLATION_MODE, mode);
+    },
+
+    setWebgpuHallucinationFilter: (enabled) => {
+      set({ webgpuHallucinationFilter: enabled });
+      void persistSetting(STORAGE_KEYS.WEBGPU_HALLUCINATION_FILTER, enabled);
     },
 
     // Mode + per-channel mute setters
@@ -514,20 +538,28 @@ const useAudioStore = create<AudioStore>()(
       return participantSourcesRead;
     },
 
-    refreshDevices: async () => {
+    refreshDevices: async (options) => {
+      const reread = options?.reread === true;
       const generation = ++refreshGeneration;
-      set({ isLoading: true });
+      if (!reread) set({ isLoading: true });
+      let participantError: unknown = null;
 
       try {
-        const devices = await listAudioDevices();
+        const devices = reread ? await listAudioDevices({ warmUp: false }) : await listAudioDevices();
+        // A re-read's listing that failed, or has no labels yet, is no evidence about the devices (as in `syncDevices`):
+        // a failed one, taken as "no microphone", would mute the microphone and record that into the preset applied.
+        // It changes no list, choice or mute; a re-read answers with an error below so the switch reports it.
+        const evidence = !reread || devices.complete;
 
-        set({
-          audioInputDevices: devices.inputs,
-          audioMonitorDevices: devices.outputs,
-          outputLabelsKnown: devices.outputLabelsKnown === true,
-          defaultOutputForm: devices.defaultOutput ?? unknownForm(),
-          nativeFormsCurrent: joinedCurrent(devices),
-        });
+        if (evidence) {
+          set({
+            audioInputDevices: devices.inputs,
+            audioMonitorDevices: devices.outputs,
+            outputLabelsKnown: devices.outputLabelsKnown === true,
+            defaultOutputForm: devices.defaultOutput ?? unknownForm(),
+            nativeFormsCurrent: joinedCurrent(devices),
+          });
+        }
 
         // Only Electron can enumerate per-application sources; the extension
         // and the web build have none, and a per-app list is meaningless for
@@ -535,21 +567,28 @@ const useAudioStore = create<AudioStore>()(
         try {
           // Load the saved app key first: setParticipantSources uses it to
           // re-find the application, whose pid differs from last launch.
+          // Also when none is saved: a key held from before (another preset's) must not re-find its application.
           const savedAppKey = await ServiceFactory.getSettingsService()
             .getSetting<string>(STORAGE_KEYS.SELECTED_PARTICIPANT_APP_KEY, '');
-          if (savedAppKey) {
-            set({ persistedParticipantAppKey: savedAppKey });
-          }
+          if (get().persistedParticipantAppKey !== savedAppKey) set({ persistedParticipantAppKey: savedAppKey });
           // A failed read rejects, so it never stands for a list: it neither replaces the one shown nor counts as
           // applied below, and an earlier refresh still running applies its own.
           const listed = await listSystemAudioSources();
           // A later refresh whose list is already applied holds a newer one.
           if (generation > refreshApplied) {
             refreshApplied = generation;
-            get().setParticipantSources(listed);
+            // A re-read takes the choice as the whole system, so the saved key decides, in one step.
+            if (reread) set((state) => participantListing({ ...state, selectedParticipantSource: DEFAULT_PARTICIPANT_SOURCE }, listed, false));
+            else get().setParticipantSources(listed);
           }
         } catch (error) {
           reportWarning('AudioStore', `Failed to list participant sources: ${describeCause(error)}`, { cause: error });
+          if (reread) {
+            // A failed read leaves the saved key without its application: the previous preset's application is not
+            // this one's choice, and the next complete listing takes the whole system until it finds the saved one.
+            participantError = error;
+            set({ selectedParticipantSource: DEFAULT_PARTICIPANT_SOURCE });
+          }
         }
 
         // Load saved device preferences and on/off states
@@ -624,8 +663,14 @@ const useAudioStore = create<AudioStore>()(
 
         const savedOtherSide = await settingsService.getSetting<string | null>(STORAGE_KEYS.OTHER_SIDE, null);
         set({ otherSide: savedOtherSide === 'beside' ? 'beside' : 'meeting' });
-        const savedEchoCancellation = await settingsService.getSetting<string | null>(STORAGE_KEYS.ECHO_CANCELLATION_MODE, null);
-        set({ echoCancellationMode: savedEchoCancellation === 'app' ? 'app' : 'all' });
+        const [savedEchoCancellation, savedHallucinationFilter] = await Promise.all([
+          settingsService.getSetting<string | null>(STORAGE_KEYS.ECHO_CANCELLATION_MODE, null),
+          settingsService.getSetting<boolean | null>(STORAGE_KEYS.WEBGPU_HALLUCINATION_FILTER, null),
+        ]);
+        set({
+          echoCancellationMode: savedEchoCancellation === 'app' ? 'app' : 'all',
+          webgpuHallucinationFilter: savedHallucinationFilter !== false,
+        });
 
         const savedBothPopoverSeen = await settingsService.getSetting<boolean | null>(STORAGE_KEYS.BOTH_POPOVER_SEEN, null);
         set({ bothPopoverSeen: savedBothPopoverSeen === true });
@@ -666,12 +711,18 @@ const useAudioStore = create<AudioStore>()(
           void persistSetting(STORAGE_KEYS.IS_PARTICIPANT_MUTED, derivedParticipantMuted);
         }
 
+        // A re-read that could not list the devices, or the participant sources, answers with an error after keeping
+        // every setting restored above: the switch reports it, and the devices keep their old choice until one lands.
+        if (!evidence) throw new Error('the audio device listing was incomplete');
+        if (participantError !== null) throw participantError;
+
         // Restore the saved input device, or choose one (deviceChoice.ts: the
         // same rule the automatic sync applies).
+        // A re-read: the device the previous preset selected is not this preset's choice.
         const input = chooseInput({
           devices: devices.inputs,
           savedId: savedInputDeviceId || null,
-          currentId: get().selectedInputDevice?.deviceId ?? null,
+          currentId: reread ? null : get().selectedInputDevice?.deviceId ?? null,
           unusable: new Set(get().unusableInputIds),
         });
         if (input) {
@@ -698,7 +749,7 @@ const useAudioStore = create<AudioStore>()(
         const defaultMonitorDevice = chooseOutput({
           devices: devices.outputs,
           savedId: savedMonitorDeviceId || null,
-          currentId: get().selectedMonitorDevice?.deviceId ?? null,
+          currentId: reread ? null : get().selectedMonitorDevice?.deviceId ?? null,
         });
         if (defaultMonitorDevice?.deviceId !== get().selectedMonitorDevice?.deviceId) set({ selectedMonitorDevice: defaultMonitorDevice });
 
@@ -716,9 +767,11 @@ const useAudioStore = create<AudioStore>()(
         return { defaultInputDevice: null, defaultMonitorDevice };
       } catch (error) {
         reportError('AudioStore', `Failed to refresh audio devices: ${describeCause(error)}`, { cause: error });
+        // A re-read's failure is the switch's to know; a first refresh still answers as it always did.
+        if (reread) throw error;
         return { defaultInputDevice: null, defaultMonitorDevice: null };
       } finally {
-        set({ isLoading: false, devicesLoaded: true });
+        set(reread ? { devicesLoaded: true } : { isLoading: false, devicesLoaded: true });
       }
     },
 
@@ -803,6 +856,8 @@ export const useNoiseSuppressionMode = () => useAudioStore((state) => state.nois
 export const useSetNoiseSuppressionMode = () => useAudioStore((state) => state.setNoiseSuppressionMode);
 export const useEchoCancellationMode = () => useAudioStore((state) => state.echoCancellationMode);
 export const useSetEchoCancellationMode = () => useAudioStore((state) => state.setEchoCancellationMode);
+export const useWebgpuHallucinationFilter = () => useAudioStore((state) => state.webgpuHallucinationFilter);
+export const useSetWebgpuHallucinationFilter = () => useAudioStore((state) => state.setWebgpuHallucinationFilter);
 
 // Backward-compatible wrappers
 export const useIsNoiseSuppressEnabled = () => useAudioStore((state) => state.noiseSuppressionMode !== 'off');

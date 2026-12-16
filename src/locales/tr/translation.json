@@ -1038,7 +1038,7 @@
       "accept": "Anladım — yalnızca ticari olmayan kullanım",
       "acceptRestricted": "Anladım — lisansı kabul ediyorum"
     },
-    "readingsDictionary": "Okunuş sözlüğü (Japonca)",
+    "readingsDictionary": "Okunuş modeli (Japonca)",
     "readingsDictionaryNotStored": "Görünüm’de Japonca okunuşlar açıldığında indirilir.",
     "page": {
       "tag": {
@@ -1270,8 +1270,8 @@
         "rr": "romanizasyon",
         "latin": "Latin harfleri"
       },
-      "readingsDownloading": "Japonca sözlük indiriliyor {{done}} / {{total}}",
-      "readingsDownloadFailed": "Japonca sözlük indirilemedi.",
+      "readingsDownloading": "Japonca okunuş modeli indiriliyor {{done}} / {{total}}",
+      "readingsDownloadFailed": "Japonca okunuş modeli indirilemedi.",
       "readingsFailed": "Japonca okunuşlar çalışmıyor.",
       "defaultColour": "Varsayılan"
     },
@@ -2146,7 +2146,10 @@
         "groupTheirs": "Karşı tarafın söylediği",
         "groupNotes": "Notlar",
         "translateHint": "Kapalı = yalnızca transkripsiyon"
-      }
+      },
+      "webgpuFilterHeading": "Yerel tanıma filtresi (WebGPU)",
+      "webgpuFilterLabel": "Sessizlik halüsinasyonlarını ve kod çözme döngülerini filtrele",
+      "webgpuFilterDescription": "Neredeyse sessiz bölümleri atlar, Qwen3 döngülerini durdurur ve her iki taraf için konuşma dışı etiketleri gizler. Çok kısık bir mikrofon kullanıyorsanız kapatın. Bir sonraki başlatmada geçerli olur."
     },
     "general": {
       "basics": "Temel ayarlar",
@@ -2599,5 +2602,24 @@
       "showMe": "Göster",
       "notNow": "Şimdi değil"
     }
+  },
+  "sessionPresets": {
+    "label": "Ön ayar",
+    "none": "Geçerli ayarlar (bir ön ayarda değil)",
+    "saveAs": "+ Ön ayar olarak kaydet…",
+    "hint": "Bu sayfanın ve “Kelime listesi ve arka plan” sayfasının ayarları, bir set olarak kaydedilir ve tek tıkla değiştirilir. Değişiklikler geçerli ön ayara kaydedilir.",
+    "new": "Yeni ön ayar…",
+    "rename": "“{{name}}” adını değiştir…",
+    "delete": "“{{name}}” sil…",
+    "name": "Ad",
+    "save": "Kaydet",
+    "cancel": "İptal",
+    "newHint": "Geçerli ayarları kopyalar; bu iki sayfadaki sonraki değişiklikler yeni ön ayara kaydedilir.",
+    "deleteConfirm": "“{{name}}” silinsin mi? Geçerli ayarlar olduğu gibi kalır.",
+    "deleteAction": "Sil",
+    "full": "En fazla {{count}} ön ayar saklayabilirsiniz.",
+    "locked": "Oturum sırasında ön ayarlar değiştirilemez.",
+    "manage": "Ön ayarları yönet…",
+    "footerNone": "Ön ayarlar"
   }
 }
