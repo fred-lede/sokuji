@@ -6,7 +6,8 @@
 // then made into speech for me. Translating and making speech are two steps (owner, 2026-11-15): with a side's speech
 // switch off the translation is still made, only no speech, so the line between the two is dashed.
 //
-// The boxes follow the run plan (owner, 2026-12-08): one box per unit, as the session will actually run, so a service
+// The boxes follow the run plan (owner, 2026-12-08), each row its own side's (spec 2026-12-12 per-side Translate §6.1):
+// one box per unit, as the session will actually run, so a service
 // that does several stages is one box with a dashed divider per stage and each stage's part named, and on or off, by
 // itself, where that stage's own box would name it; a stage no unit runs (transcription only) is an off box in its
 // place. Colour scheme C: a part that is on is outlined and faintly filled in the primary colour, one that is off is
@@ -16,7 +17,8 @@
 // Every name with a setting — a box's, each stage's in a merged box, a line's — takes you to it when clicked or chosen
 // with the keyboard (B-27), whatever its state; it changes nothing itself. Only the name is the way in, and only the
 // name changes under the pointer, not its box (owner, 2026-12-09). Every session switch sits on the line it controls (owner,
-// 2026-12-08), drawn by FlowSwitch from the same rule its row reads; Translate is on both rows, one copy focusable.
+// 2026-12-08), drawn by FlowSwitch from the same rule its row reads; each row has its own Translate switch, which
+// changes only its own side (spec 2026-12-12 §6.1).
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RUN_STAGES, type RunStage } from '../../../lib/lineup/types';
@@ -28,10 +30,15 @@ import { BOX_H, DIVIDER_X, FitText, SLOT, StageBox, type BoxState, type FlowGrou
 /** Where a part of the drawing takes you: a `navigateToSettings` target (the page scrolls to `#<target>-section`). */
 export type SoundFlowTarget =
   | 'microphone' | 'participant' | 'participant-source'
-  | 'speech-other-hears' | 'speech-me-too' | 'speech-passthrough' | 'speech-i-hear' | 'speech-playback'
+  | 'speech-other-hears' | 'speech-review' | 'speech-me-too' | 'speech-passthrough' | 'speech-i-hear' | 'speech-playback'
   | 'lineup-transcription-part' | 'lineup-translation-part' | 'lineup-speech-part' | 'lineup-notes';
 
 export type { FlowGroup };
+
+/** The drawing's two rows: my side's and the other side's. */
+export type FlowRow = 'mine' | 'theirs';
+/** Each row's own Translate switch. */
+const TRANSLATE_ON: Readonly<Record<FlowRow, SwitchId>> = { mine: 'translateSpeaker', theirs: 'translateParticipant' };
 
 export interface SoundFlowProps {
   /** The mode uses my side / the other side. */
@@ -40,8 +47,11 @@ export interface SoundFlowProps {
   /** My microphone / the other side's input is on. */
   micOn: boolean;
   theirInputOn: boolean;
-  /** The stages that run, one group per unit of the plan, in order; a stage in none is drawn as an off box of its own. */
-  groups: readonly FlowGroup[];
+  /**
+   * The stages that run, one group per unit of the plan, in order; a stage in none is drawn as an off box of its own.
+   * Per row when the sides run different plans (one side only transcribing); one list draws both rows alike.
+   */
+  groups: readonly FlowGroup[] | Readonly<Record<FlowRow, readonly FlowGroup[]>>;
   /** The switches below: the translation the other side hears, I hear it too, the translation I hear. */
   otherHears: boolean;
   meToo: boolean;
@@ -97,6 +107,16 @@ const OUT_W = 154;
  * room is the box less the mark, the gap and 4 units at each edge; where nothing is measured it is taken at its widest.
  */
 const WARN = { size: 10, gap: 4, nameMax: 74 } as const;
+/**
+ * The review box on my row's way out (owner, 2026-12-23): between Speech and the virtual microphone, and before the
+ * "I hear it too" branch, since speech held for review plays on neither. A step of its own and not a switch on the line,
+ * because the line runs on while it is off. It takes the room of that line's name, "Translation the other side hears",
+ * which is not drawn then: above the box it read as Passthrough's or the box's own (owner, 2026-12-23), and the box the
+ * line ends in names the other side and goes to the same setting. The switch inside, its name's room 4 clear of it and of the edge.
+ */
+const REVIEW = { x0: 432, x1: 532, switchX: 450, labelX: 499, labelMax: 58 } as const;
+/** Where "I hear it too" leaves my row's way out, and the height it runs at. */
+const EAR = { x: 545, y: 90 } as const;
 const middle = ([s0, s1]: readonly [number, number]) => (s0 + s1) / 2;
 /**
  * The notes box (spec §6.6) lines up with the rows above and below it (owner, 2026-12-09): the stage boxes' left and
@@ -239,32 +259,38 @@ export function SoundFlow({
   // The reason the amber box and its warning mark give on hover: the same words as the blocked row and sentence.
   const blockedWholeSystem = t('audioPanel.blockedWholeSystem', 'All system sound is being captured: these playback options are off, so the translation is not translated again.');
   const warnReason = conflict === 'blocked-wanted' ? `${blockedWholeSystem} ${notInEffect}` : blockedWholeSystem;
-  // Translate is drawn on both rows and moves as one: hovering either copy lights both.
-  const [translateHover, setTranslateHover] = useState(false);
-  const translateTip = switches.translate?.on
-    ? t('settingsPage.audio.flow.translateTipOn', 'Translate · on. Off means transcribe only; both rows change together.')
-    : t('settingsPage.audio.flow.translateTipOff', 'Translate · off: this session only transcribes.');
+  // Each row's Translate switch says what it does to its own side (spec §6.1).
+  const translateTip = (on: boolean) => (on
+    ? t('settingsPage.audio.flow.translateTipOn', 'Translate · on. Off means this side is only transcribed.')
+    : t('settingsPage.audio.flow.translateTipOff', 'Translate · off: this side is only transcribed.'));
   const switchNames = useSwitchNames();
+  // Two switches named Translate: a screen reader, which does not see which row one stands on, hears whose it is.
+  const labels: Record<SwitchId, string> = {
+    ...switchNames,
+    translateSpeaker: t('settingsPage.audio.flow.translateMine', 'Translate what I say'),
+    translateParticipant: t('settingsPage.audio.flow.translateTheirs', 'Translate what the other side says'),
+  };
   /** A switch on its line at (x, y), when its row is offered; `named`: where its name is written beside it, and its room. */
-  const flowSwitch = (id: SwitchId, x: number, y: number, extra?: { focusable?: boolean; tip?: string; hover?: boolean; onHover?: (on: boolean) => void; inBox?: boolean; named?: { dx: number; max: number } }) => {
+  const flowSwitch = (id: SwitchId, x: number, y: number, extra?: { tip?: string; inBox?: boolean; named?: { dx: number; max: number } }) => {
     const sw = switches[id];
     return sw && (
-      <FlowSwitch key={`${id}-${y}`} sw={sw} x={x} y={y} focusable={extra?.focusable ?? true} label={switchNames[id]} tip={extra?.tip} hover={extra?.hover} onHover={extra?.onHover} inBox={extra?.inBox}>
+      <FlowSwitch key={`${id}-${y}`} sw={sw} x={x} y={y} label={labels[id]} tip={extra?.tip} inBox={extra?.inBox}>
         {/* The switch's own name says it already: hidden from a screen reader. */}
         {extra?.named && <FitText className="sound-flow__switch-name" x={extra.named.dx} y={4} max={extra.named.max} hidden>{switchNames[id]}</FitText>}
       </FlowSwitch>
     );
   };
-  // Its keyboard copy is on the first row the mode uses.
-  const translateRow = mine ? 'mine' : 'theirs';
-
-  const pieces = piecesOf(groups);
-  const runs = (stage: RunStage) => groups.some((g) => g.stages.includes(stage));
-  const speechRuns = runs('speech');
+  const rowGroups = (side: FlowRow): readonly FlowGroup[] => ('mine' in groups ? groups[side] : groups);
+  const runsOn = (side: FlowRow, stage: RunStage) => rowGroups(side).some((g) => g.stages.includes(stage));
   const used = { mine, theirs };
 
   /** One side's row: its source, its stage boxes and the lines between them, the line out of the last one and its label. */
-  const row = (side: 'mine' | 'theirs', switchOn: boolean) => {
+  const row = (side: FlowRow, switchOn: boolean) => {
+    const groups = rowGroups(side);
+    const pieces = piecesOf(groups);
+    const runs = (stage: RunStage) => runsOn(side, stage);
+    const speechRuns = runs('speech');
+    const translateId = TRANSLATE_ON[side];
     const y = ROW_Y[side];
     const mid = y + BOX_H / 2;
     const prefix = side === 'mine' ? 'mine' : 'their';
@@ -277,11 +303,14 @@ export function SoundFlow({
     // This side's translation is spoken: the line out of its speech, and for mine the virtual microphone's.
     const speechPart = isUsed && speechRuns && switchOn;
     // What goes into the virtual microphone, as the routes play it (`routesFor`): my spoken translation, and
-    // passthrough under it, a sub-row of that one (nothing passes while it is off). The box is on exactly while one of
-    // these lines runs (spec §6.5), so all three read these two.
-    const intoMic = { speech: speechPart, passthrough: virtualBus && speechPart && passthroughOn };
+    // passthrough under it, a sub-row of that one (nothing passes while it is off); while my side only transcribes,
+    // passthrough by its own switch (spec 2026-12-12 §6.7). The box is on exactly while one of these lines runs (spec
+    // §6.5), so all three read these two.
+    const transcribesOnly = isUsed && !runs('translation');
+    const intoMic = { speech: speechPart, passthrough: virtualBus && passthroughOn && (speechPart || transcribesOnly) };
     const outName = side === 'mine' ? otherHearsName : iHearName;
     const translateRuns = isUsed && runs('translation');
+    const review = side === 'mine' ? switches.reviewSpeech : undefined;
     return (
       <g className={`sound-flow__side${isUsed ? '' : ' is-unused'}`} data-side={side}>
         <Box x={6} y={y} w={96} label={sourceName} state={sourceState} id={side === 'mine' ? 'mic' : 'voice'} warn={warn} warnReason={warn ? warnReason : undefined}
@@ -308,37 +337,46 @@ export function SoundFlow({
             <g key={piece.stages[0]}>
               {/* Each stage's name is its own way in, to its own stage; the tip names the whole box and its service. */}
               <StageBox piece={piece} x0={x0} x1={x1} y={y} label={label} names={names} state={state} partOn={partOn}
-                switchAt={[switches.translate ? DIVIDER_X[0] : null, switches[side === 'mine' ? 'otherHears' : 'iHear'] ? DIVIDER_X[1] : null]}
+                switchAt={[switches[translateId] ? DIVIDER_X[0] : null, switches[side === 'mine' ? 'otherHears' : 'iHear'] ? DIVIDER_X[1] : null]}
                 wrap={(stage, name) => (
                   <Go target={TARGET_OF[stage]} name={names[stage]} tip={service ? `${label} · ${service}` : undefined} onGo={onGo}>{name}</Go>
                 )} />
               {/* In the order of the tab key, a switch follows the box it follows on the line. */}
-              {piece.stages.includes('transcription') && flowSwitch('translate', DIVIDER_X[0], mid, {
-                inBox: piece.stages.includes('translation'), focusable: side === translateRow, tip: translateTip, hover: translateHover, onHover: setTranslateHover,
+              {piece.stages.includes('transcription') && flowSwitch(translateId, DIVIDER_X[0], mid, {
+                inBox: piece.stages.includes('translation'), tip: translateTip(switches[translateId]?.on ?? true),
               })}
               {piece.stages.includes('translation') && flowSwitch(side === 'mine' ? 'otherHears' : 'iHear', DIVIDER_X[1], mid, { inBox: piece.stages.includes('speech') })}
             </g>
           );
         })}
-        <Leg name={side === 'mine' ? 'otherHears' : 'iHear'} on={speechPart} d={`M416 ${mid}H553`} tip={tipRight(OUT_X, mid)}
-          label={side === 'theirs' && conflict === 'blocked-wanted' ? notInEffect : outName} lx={488} ly={mid - 7} max={136}
+        <Leg name={side === 'mine' ? 'otherHears' : 'iHear'} on={speechPart} d={review ? `M416 ${mid}H${REVIEW.x0}M${REVIEW.x1} ${mid}H553` : `M416 ${mid}H553`} tip={tipRight(OUT_X, mid)}
+          label={side === 'theirs' && conflict === 'blocked-wanted' ? notInEffect : review ? undefined : outName} lx={488} ly={mid - 7} max={136}
           why={side === 'theirs' && conflict === 'blocked-wanted'}
           go={{ target: side === 'mine' ? 'speech-other-hears' : 'speech-i-hear', name: outName, onGo }} />
         {notes && (
           <Leg name={side === 'mine' ? 'notesMine' : 'notesTheirs'} on={notes.on && isUsed}
             d={side === 'mine' ? `M158 ${y + BOX_H}V95` : `M158 ${y}V137`} tip={side === 'mine' ? tipDown(158, 102) : tipUp(158, 130)} />
         )}
+        {review && (
+          <>
+            <Box x={REVIEW.x0} y={y} w={REVIEW.x1 - REVIEW.x0} label={t('settingsPage.audio.flow.switchReview', 'Review')} id="review"
+              state={speechPart && review.on && !review.dim ? 'on' : 'off'} labelX={REVIEW.labelX} labelMax={REVIEW.labelMax}
+              go={{ target: 'speech-review', name: switchNames.reviewSpeech, onGo }} />
+            {flowSwitch('reviewSpeech', REVIEW.switchX, mid, { inBox: true })}
+          </>
+        )}
         {side === 'mine' && (
           <>
             <Box x={OUT_X} y={y} w={OUT_W} label={toThem} state={virtualBus && (intoMic.speech || intoMic.passthrough) ? 'on' : 'off'} id="virtual-mic"
               go={{ target: 'speech-other-hears', name: toThem, onGo }} />
-            <Leg name="meToo" on={isUsed && speechRuns && otherHears && meToo} d={`M474 ${mid}V116H640V${ROW_Y.theirs}`} tip={tipDown(640, ROW_Y.theirs)}
-              label={meTooName} lx={515} ly={110} max={80}
+            <Leg name="meToo" on={isUsed && speechRuns && otherHears && meToo} d={`M${EAR.x} ${mid}V${EAR.y}H640V${ROW_Y.theirs}`} tip={tipDown(640, ROW_Y.theirs)}
+              label={meTooName} lx={595} ly={EAR.y - 6} max={80}
               go={{ target: 'speech-me-too', name: meTooName, onGo }} />
-            {flowSwitch('meToo', 574, 116)}
+            {flowSwitch('meToo', 640, 116)}
+            {/* Its name is above its line, as every line's is, and beside its switch: under it, it read as the boxes' (owner, 2026-12-23). */}
             {virtualBus && (
               <Leg name="passthrough" on={intoMic.passthrough} d={`M54 ${y}V14H637V${y - 7}`} tip={tipDown(637, y)}
-                label={`${passthroughName} ${passthroughPercent}%`} lx={450} ly={27} max={230}
+                label={`${passthroughName} ${passthroughPercent}%`} lx={350} ly={9} max={140}
                 go={{ target: 'speech-passthrough', name: passthroughName, onGo }} />
             )}
             {/* Its line runs along the drawing's top edge. */}
@@ -349,7 +387,7 @@ export function SoundFlow({
     );
   };
 
-  const playbackOn = (theirs && speechRuns && iHear) || (mine && speechRuns && otherHears && meToo);
+  const playbackOn = (theirs && runsOn('theirs', 'speech') && iHear) || (mine && runsOn('mine', 'speech') && otherHears && meToo);
   return (
     <figure className="sound-flow">
       {/* A picture while nothing in it can be used; a group once a part takes you to its setting or a switch can be flipped. */}

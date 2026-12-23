@@ -61,6 +61,8 @@ export const NOTICE_WORDS: Readonly<Record<string, string>> = {
   source_ended: 'The audio source went away (unplugged, closed or stopped).',
   still_stopping: 'The last session is still stopping; try again in a moment.',
   connection_restored: 'Connection lost and restored',
+  review_audio_expired: 'Review before speaking skipped waiting sentences because its audio buffer filled; skipped speech is not played.',
+  review_audio_unmatched: 'Review before speaking did not play a short piece of speech, because it may belong to a sentence you did not send.',
   // A line-up that cannot run (the composer's refusals): the stage and the service by the line-up page's names.
   lineup_incomplete: 'Choose a service for {{stage}} first.',
   lineup_not_offered: '{{provider}} is not available in this version. Choose another service for {{stage}}.',
@@ -212,6 +214,8 @@ export const NOTICE_ALIASES: Readonly<Record<string, string>> = {
   // Gemini (Stage 2 Gemini, ruling 13): a key that lists no Live model, and a start with no model to run — the old client's sentences, which name no vendor.
   no_realtime_model: 'settings.realtimeModelNotAvailable',
   models_required: 'mainPanel.modelsRequired',
+  // Gemini Transcribe: a key that lists no live transcription model.
+  no_transcription_model: 'settings.transcriptionModelNotAvailable',
   // OpenAI Translate (Stage 2 OpenAI Translate, choice 11): a key that lists no gpt-realtime-translate model, and a region OpenAI does not serve — the old validation's sentences, which every locale already has.
   no_translate_model: 'settings.translateModelNotAvailable',
   region_unsupported: 'settings.regionNotSupported',

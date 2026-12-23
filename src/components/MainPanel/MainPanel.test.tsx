@@ -174,6 +174,7 @@ import { appTrack } from '../../app/appTrack';
 import { useScreenContextStore } from '../../stores/screenContextStore';
 import { useTurnModeStore } from '../../stores/turnModeStore';
 import type { Sampler, SamplerState } from '../../lib/screen/sampler';
+import { useSpeechReviewStore } from '../../stores/speechReviewStore';
 import { useLiveNotesLayout } from '../../lib/notes/live/livePanel';
 import { usePresetStore } from '../../lib/presets/store';
 import MainPanel from './MainPanel';
@@ -1344,7 +1345,7 @@ describe('MainPanel under the translations-only display mode', () => {
    * transcription-only run's shape freezes them: the real run does so (`app/session.transcriptionOnly.test.ts`), which
    * the fake here cannot be made to do.
    */
-  async function runOnce(container: HTMLElement, transcribedOnly: boolean): Promise<void> {
+  async function runOnce(container: HTMLElement, transcribedOnly: boolean | readonly ('speaker' | 'participant')[]): Promise<void> {
     await start(container);
     playFirstExchange();
     await click(container, () => expect(runner().state.getState().phase).toBe('idle'));
@@ -1353,7 +1354,10 @@ describe('MainPanel under the translations-only display mode', () => {
     const info = conversation.info!;
     const legs = new Map(conversation.snapshot().map((leg) => [leg.leg, conversation.get(leg.leg)!] as const));
     act(() => {
-      conversation.replace(legs, { ...info, stages: transcribedOnly ? { ...info.stages, translation: null, speech: null } : info.stages });
+      conversation.replace(legs, typeof transcribedOnly === 'boolean'
+        ? { ...info, stages: transcribedOnly ? { ...info.stages, translation: null, speech: null } : info.stages }
+        // A mixed run (spec 2026-12-12 per-side Translate): the record names the side that only transcribed.
+        : { ...info, transcribedOnlySides: transcribedOnly });
       clock.advance(VIEW_INTERVAL_MS);
     });
   }
@@ -1390,6 +1394,37 @@ describe('MainPanel under the translations-only display mode', () => {
     expect(speakerButtonMode(container)).toBe('translation');
   });
 
+  // Per-side Translate (spec 2026-12-12 §7.3): in a mixed run each side shows by its own fact.
+  it('a mixed run: my side, only transcribed, shows its original; the toolbar button says so for my side alone', async () => {
+    const { container } = await renderPanel();
+    await runOnce(container, ['speaker']);
+    expect(rowTexts(container)).toContain(ORIGINAL);
+    expect(rowTexts(container)).not.toContain(TRANSLATION);
+    expect(speakerButtonMode(container)).toBe('source');
+    expect(useSettingsStore.getState().speakerDisplayMode).toBe('translation');
+  });
+
+  it('a mixed run where only the other side was transcribed: my side keeps its translations', async () => {
+    const { container } = await renderPanel();
+    await runOnce(container, ['participant']);
+    expect(rowTexts(container)).toContain(TRANSLATION);
+    expect(rowTexts(container)).not.toContain(ORIGINAL);
+    expect(speakerButtonMode(container)).toBe('translation');
+  });
+
+  // Spec §9: it is the run on screen that says so, not the switches now.
+  it('a past mixed run keeps each side as it ran after the switches change', async () => {
+    const { container } = await renderPanel();
+    act(() => { useLineUpStore.setState({ lineUp: { ...lineUp(false), translateBySide: { speaker: false, participant: true } } }); });
+    await runOnce(container, ['speaker']);
+    expect(rowTexts(container)).toContain(ORIGINAL);
+    // My side back on, the other side off: the run on screen still had my side only transcribed.
+    act(() => { useLineUpStore.setState({ lineUp: { ...lineUp(false), translateBySide: { speaker: true, participant: false } } }); });
+    expect(rowTexts(container)).toContain(ORIGINAL);
+    expect(rowTexts(container)).not.toContain(TRANSLATION);
+    expect(speakerButtonMode(container)).toBe('source');
+  });
+
   describe('in the Focus view', () => {
     const focusLines = (container: HTMLElement) => [...container.querySelectorAll('.focus-list .focus-line')].map((el) => el.textContent);
     afterEach(() => {
@@ -1421,6 +1456,17 @@ describe('MainPanel under the translations-only display mode', () => {
       expect(focusLines(container)).toEqual([ORIGINAL]);
       expect(speakerButtonMode(container)).toBe('source');
       expect(useFocusViewStore.getState().conversation.mine).toBe('translation');
+    });
+
+    it('a mixed run with my side only transcribed: Focus draws my original big, even under both', async () => {
+      act(() => {
+        useConversationDisplayStore.setState({ view: 'focus', compactMode: false });
+        useFocusViewStore.setState({ conversation: { ...FOCUS_DEFAULTS.conversation, mine: 'both' } });
+      });
+      const { container } = await renderPanel();
+      await runOnce(container, ['speaker']);
+      expect(focusLines(container)).toEqual([ORIGINAL]);
+      expect(container.querySelector('.focus-line--big')?.textContent).toBe(ORIGINAL);
     });
 
     // PR review: under the default "both" the translation was the big side, and a run that only transcribed has none,
@@ -1468,5 +1514,96 @@ describe('MainPanel — the footer preset button', () => {
     expect(button).toHaveTextContent('Preset 1');
     expect(container.querySelector('.footer-metadata')!.firstElementChild).toBe(button);
     expect(container.querySelector('.control-footer.advanced')).toHaveClass('control-footer--preset');
+  });
+});
+
+describe('MainPanel — speech reviewed before it plays', () => {
+  afterEach(() => {
+    // Every run here is 'r1': its marks would match the next case's rows.
+    useSpeechReviewStore.setState(useSpeechReviewStore.getInitialState(), true);
+    useSettingsStore.setState({ reviewSpeech: false, liveNotes: false, speakerDisplayMode: 'both' });
+    useConversationDisplayStore.setState({ view: 'expanded', compactMode: false });
+    useLiveNotesLayout.setState({ layout: 'both' });
+  });
+  /** A live run whose first sentence, complete, waits for Send. */
+  async function waiting() {
+    useSettingsStore.setState({ reviewSpeech: true, textOnly: false });
+    const result = render(<MainPanel liveNotes={<aside className="live-notes" />} />);
+    await act(() => getAppSession().audio());
+    await start(result.container);
+    playFirstExchange();
+    expect(useSpeechReviewStore.getState().items.length).toBeGreaterThan(0);
+    return result.container;
+  }
+  const places = (container: HTMLElement) => ({
+    row: container.querySelectorAll('.conversation-column .speech-review__button--send').length,
+    hint: container.querySelectorAll('.speech-review--hint').length,
+    bar: container.querySelectorAll('.main-panel > .speech-review:not(.speech-review--hint)').length,
+  });
+
+  it('offers Send in the sentence\'s row, in every view, and only the short hint below', async () => {
+    const container = await waiting();
+    for (const view of ['expanded', 'compact', 'focus'] as const) {
+      act(() => { useConversationDisplayStore.setState({ view, compactMode: view === 'compact' }); });
+      expect(places(container)).toEqual({ row: 1, hint: 1, bar: 0 });
+    }
+    await stop();
+  });
+
+  it('Send in the row lets it out, and the row keeps its mark after the run', async () => {
+    const container = await waiting();
+    const approve = vi.spyOn(runner(), 'approveSpeech');
+    const line = container.querySelector('[data-review-oldest]')!;
+    fireEvent.click(line.querySelector('.speech-review__button--send')!);
+    expect(approve).toHaveBeenCalledWith('speaker', expect.any(Number));
+    approve.mockRestore();
+    await stop();
+    expect(places(container)).toEqual({ row: 0, hint: 0, bar: 0 });
+    expect(container.querySelector('.row-review')).not.toBeNull();
+  });
+
+  it('puts the full bar back whenever the row is not on screen', async () => {
+    env.electron = true;
+    useSettingsStore.setState({ liveNotes: true });
+    const container = await waiting();
+    act(() => { useSettingsStore.setState({ speakerDisplayMode: 'source' }); });
+    expect(places(container)).toEqual({ row: 0, hint: 0, bar: 1 });
+    act(() => { useSettingsStore.setState({ speakerDisplayMode: 'both' }); });
+    expect(places(container)).toMatchObject({ hint: 1, bar: 0 });
+    act(() => { useLiveNotesLayout.setState({ layout: 'notes' }); });
+    expect(places(container)).toMatchObject({ hint: 0, bar: 1 });
+    await stop();
+  });
+
+  it('puts the full bar back while a side panel hides the conversation in the narrow layout', async () => {
+    let resized: ((width: number) => void) | undefined;
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(private readonly told: (entries: unknown[]) => void) {}
+      observe(el: Element) {
+        if (el.className === 'conversation-area') resized = (width) => this.told([{ contentRect: { width, height: width } }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      const container = await waiting();
+      expect(places(container)).toMatchObject({ hint: 1, bar: 0 });
+      act(() => resized!(0));
+      expect(places(container)).toMatchObject({ hint: 0, bar: 1 });
+      act(() => resized!(400));
+      expect(places(container)).toMatchObject({ hint: 1, bar: 0 });
+      await stop();
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
+  });
+
+  it('adds nothing with the review off', async () => {
+    const { container } = await renderPanel();
+    await start(container);
+    playFirstExchange();
+    expect(container.querySelector('.row-review, .speech-review')).toBeNull();
+    await stop();
   });
 });

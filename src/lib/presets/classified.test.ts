@@ -22,6 +22,7 @@ const INCLUDED: Record<string, readonly string[]> = {
   qwen_livetranslate: ['voice', 'participantVoice', 'pauseMs', 'region', 'screenContext', 'speakerLabels'],
   palabraai: ['voiceId', 'participantVoiceId', 'segmentConfirmationSilenceThreshold', 'sentenceSplitterEnabled', 'translatePartialTranscriptions', 'desiredQueueLevelMs', 'maxQueueLevelMs', 'voiceName', 'participantVoiceName'],
   openai_text: ['translationModel', 'translationReasoning', 'notesModel', 'notesReasoning'],
+  gemini_transcribe: ['model'],
   gemini_text: ['translationModel', 'translationReasoning', 'notesModel', 'notesReasoning'],
   openai_compatible: ['translationModel', 'translationReasoning', 'notesModel', 'notesReasoning'],
   // The fork's realtime endpoint (openai_compatible_rt): its own settings page draws all sixteen.

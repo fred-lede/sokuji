@@ -10,8 +10,8 @@ import type { LegName } from '../conversation/types';
 import type { RunNoticeCode } from './codes';
 import { ConversationSet, type ConversationInfo } from './conversationSet';
 import { guardPorts, type ControlMethod, type RunnerDeps } from './ports';
-import { apiErrorType, LegOpenError, RefusedError, retentionFor, Run, type RunHost } from './run';
-import type { LegState, RunEnd, RunState } from './types';
+import { apiErrorType, LegOpenError, RefusedError, retentionFor, Run, transcribedOnlySidesOf, type RunHost } from './run';
+import type { LegState, RunEnd, RunShape, RunState } from './types';
 import type { Payer } from '../run/types';
 
 /** The payer a run was started with, for the state the panel reads while it runs; nothing for a run with none (not a member). */
@@ -36,8 +36,18 @@ export interface Runner {
   /** Whether the speaker's voice is fed into processing now — what the mic strip shows: while running, except under push-to-talk only while a turn is held. False when idle, starting or stopping. */
   speakerAudioInUse(): boolean;
   sendText(text: string): void;
+  /** Lets a held speaker sentence play (review before speaking). */
+  approveSpeech(leg: LegName, ref: number): void;
+  /** Drops a held speaker sentence, and any later audio of it (review before speaking). */
+  skipSpeech(leg: LegName, ref: number): void;
   /** Empties the conversation, and the queued audio with it. */
   clear(): void;
+}
+
+/** The start event's `transcribed_only_sides`: the sides of a mixed run that only transcribed (spec 2026-12-12 §8). */
+function transcribedOnlyProperty(shape: Pick<RunShape, 'legs' | 'plan' | 'legPlans' | 'translateSides'>): { transcribed_only_sides?: LegName[] } {
+  const sides = transcribedOnlySidesOf(shape);
+  return sides ? { transcribed_only_sides: sides } : {};
 }
 
 export function createRunner(rawDeps: RunnerDeps): Runner {
@@ -138,6 +148,7 @@ export function createRunner(rawDeps: RunnerDeps): Runner {
           const endedAt = deps.clock.now();
           // Stop speaking now; the port is guarded, so a throw here cannot keep the run open.
           if (!refused) deps.playback.clear();
+          deps.speechReview?.clear();
           deps.playback.live(false);
           await run.close(result);
           if (liveSince !== null && !abandoned.has(run)) {
@@ -292,6 +303,7 @@ export function createRunner(rawDeps: RunnerDeps): Runner {
       transport: run.transport,
       platform: deps.platform,
       channels: [...shape.legs],
+      ...transcribedOnlyProperty(shape),
     });
     // Once per run, at the step to running, as the session's own start (spec 2026-10-22 §3.6): the kind, never the title.
     if (shape.frames) {
@@ -328,9 +340,11 @@ export function createRunner(rawDeps: RunnerDeps): Runner {
       current = null;
       ending = null;
       lingering = null;
-      run.abandon();
-      deps.playback.live(false);
+      // Before the run lets go of playback, as in `end()`: it hears how each clip ended.
       deps.playback.clear();
+      run.abandon();
+      deps.speechReview?.clear();
+      deps.playback.live(false);
       // A lingering run already shows idle, with its own end: that stays as it is.
       if (wasCurrent) set({ phase: 'idle', lastEnd: { reason: 'user' } });
     },
@@ -339,7 +353,10 @@ export function createRunner(rawDeps: RunnerDeps): Runner {
     // The phase too: `end()` says stopping before the run itself starts ending.
     speakerAudioInUse: () => state.getState().phase === 'running' && (current?.speakerAudioInUse() ?? false),
     sendText: (text) => current?.sendText(text),
+    approveSpeech: (leg, ref) => current?.approveSpeech(leg, ref),
+    skipSpeech: (leg, ref) => current?.skipSpeech(leg, ref),
     clear: () => {
+      current?.clearWaitingReview();
       conversation.clear();
       deps.playback.clear();
     },

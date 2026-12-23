@@ -105,13 +105,13 @@ const sw = (label: string) => screen.getByRole('switch', { name: label });
 const greyed = (label: string) => row(label).classList.contains('setting-row--greyed');
 
 describe('SpeechOutputSection — the rows', () => {
-  it('is the speech section, with the seven rows in order, under the Speech heading', () => {
+  it('is the speech section, with the eight rows in order, under the Speech heading', () => {
     mount();
     expect(document.getElementById('speech-section')).not.toBeNull();
     expect(screen.getByRole('heading', { name: /Speech/ })).toBeInTheDocument();
     const labels = Array.from(document.querySelectorAll('.setting-row__label')).map((el) => el.textContent);
-    expect(labels).toEqual(['Default playback device', 'Translation the other side hears', 'I hear it too', 'Passthrough', 'Translation I hear', 'Speed of the translated speech', 'Keep spoken translations for replay']);
-    expect(document.querySelectorAll('.setting-row--inline .setting-row__desc')).toHaveLength(7);
+    expect(labels).toEqual(['Default playback device', 'Translation the other side hears', 'Review before speaking', 'I hear it too', 'Passthrough', 'Translation I hear', 'Speed of the translated speech', 'Keep spoken translations for replay']);
+    expect(document.querySelectorAll('.setting-row--inline .setting-row__desc')).toHaveLength(8);
     expect(document.querySelectorAll('.tooltip-trigger')).toHaveLength(0);
   });
 
@@ -175,14 +175,14 @@ describe('SpeechOutputSection — the rows', () => {
 
   // Spec §8.1 (owner, 2026-12-08): with Translate off nothing is spoken, so the three speech rows say so, and keep
   // their choices for when it goes on again.
-  it('greys the three speech rows with "This session only transcribes." while transcription only is on, keeping their values', () => {
+  it('greys the three speech rows with "This side only transcribes." while transcription only is on, keeping their values', () => {
     // One application's sound, not the whole system's: that has its own reason, said first.
     useAudioStore.setState({ mode: 'both', selectedParticipantSource: ZOOM });
     useLineUpStore.setState({ lineUp: { transcription: 'soniox', translation: 'soniox', speech: 'soniox', summarisation: null, transcriptionOnly: true }, stored: true });
     mount();
     for (const label of ['Translation the other side hears', 'I hear it too', 'Translation I hear']) {
       expect(greyed(label)).toBe(true);
-      expect(row(label).getAttribute('title')).toBe('This session only transcribes.');
+      expect(row(label).getAttribute('title')).toBe('This side only transcribes.');
     }
     expect(useSettingsStore.getState().textOnly).toBe(false);
     expect(useAudioStore.getState().isMonitorMuted).toBe(true);
@@ -709,7 +709,7 @@ describe('SpeechOutputSection — as the mock draws it', () => {
   it('puts the rows in one card, under the captions for my speech, the other side\'s and replay', () => {
     mount();
     const card = document.querySelector('.speech-card')!;
-    expect(card.querySelectorAll('.setting-row')).toHaveLength(7);
+    expect(card.querySelectorAll('.setting-row')).toHaveLength(8);
     expect(Array.from(card.querySelectorAll('.speech-section__caption')).map((c) => c.textContent))
       .toEqual(['What I say, as speech', 'What the other side says, as speech', 'Playback speed', 'Replay']);
   });

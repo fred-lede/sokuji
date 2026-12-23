@@ -1289,7 +1289,7 @@ $sound-flow-view: 720px;
 $sound-flow-text: 11.5px;
 .sound-flow {
   margin: 6px 0 12px;
-  svg { display: block; width: 100%; height: auto; max-width: math.div($sound-flow-view * 13px, $sound-flow-text); font-size: $sound-flow-text; color: vars.$text-tertiary; }
+  svg { display: block; width: 100%; height: auto; max-width: math.div($sound-flow-view * 13px, $sound-flow-text); overflow: visible; font-size: $sound-flow-text; color: vars.$text-tertiary; }
   &__box {
     rect { stroke-width: 1.2; }
     &.is-on {
@@ -1356,7 +1356,7 @@ $sound-flow-text: 11.5px;
   &.is-on &-knob { fill: vars.$white; }
   &.is-dim, &.is-locked { cursor: default; }
   &.is-dim &-pill, &.is-locked &-pill { opacity: 0.45; }
-  &.is-hover &-ring, &:hover &-ring { stroke: vars.$text-muted; }
+  &:hover &-ring { stroke: vars.$text-muted; }
   &:focus-visible &-ring { stroke: vars.$focus-ring-color; }
   // The lock stands for the knob: the on knob's colour when on; off, the muted grey reads better than the off knob's.
   .sound-flow__lock { stroke: vars.$text-muted; fill: vars.$text-muted; rect { stroke: none; } }
