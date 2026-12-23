@@ -121,12 +121,14 @@ test('a History row lights up as a whole, under the pointer and from the keyboar
 
   const box = (await row.boundingBox())!;
   await page.mouse.move(box.x + box.width - 4, box.y + box.height / 2);
+  // A loaded machine (several apps in parallel) can apply the row's :hover after the read, so the change is polled
+  // for rather than read once.
+  await expect.poll(async () => (await looks()).row).not.toBe(resting.row);
   const overSpace = await looks();
-  expect(overSpace.row).not.toBe(resting.row);
 
   await open.hover();
+  await expect.poll(async () => (await looks()).row).toBe(overSpace.row);
   const overText = await looks();
-  expect(overText.row).toBe(overSpace.row);
   expect(overText.button).toBe('rgba(0, 0, 0, 0)');
 
   // From the keyboard: the whole row is marked, the button inside is not on its own.

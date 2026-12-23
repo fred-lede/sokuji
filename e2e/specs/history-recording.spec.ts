@@ -10,7 +10,9 @@ async function recordASession(page: Page) {
   await expect(mainAction(page)).toBeEnabled({ timeout: 30_000 });
   await mainAction(page).click();
   await expect(page.getByText('Click Start to begin real-time translation')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('元気です。ありがとう。').first()).toBeVisible({ timeout: 30_000 });
+  // The script's second exchange lands about 5 s in; the wait is what retries, and a loaded machine (several apps in
+  // parallel) can need more than the default 30 s to get there.
+  await expect(page.getByText('元気です。ありがとう。').first()).toBeVisible({ timeout: 60_000 });
   await mainAction(page).click();
   await expect(mainAction(page)).toBeEnabled({ timeout: 30_000 });
 }
