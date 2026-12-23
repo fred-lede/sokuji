@@ -19,11 +19,13 @@ async function turnTranslateOff(page: Page): Promise<void> {
   await expect(page.locator('[data-tour="settings-button"]')).toBeVisible({ timeout: 30_000 });
   await page.locator('[data-tour="settings-button"]').click();
   await page.getByRole('navigation').getByRole('button', { name: /^Session and audio/ }).click();
-  const translate = page.getByRole('switch', { name: 'Translate', exact: true });
+  // #982 split Translate into one switch per side; this session runs on the speaker's side.
+  const translate = page.getByRole('switch', { name: 'Translate what I say', exact: true });
   await expect(translate).toBeChecked();
   await translate.click();
   await expect(translate).not.toBeChecked();
-  await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('settings.lineup') ?? 'null') as { stages: { transcriptionOnly?: boolean } } | null)?.stages.transcriptionOnly)).toBe(true);
+  // #982 stores each side's Translate in `translateBySide`; `transcriptionOnly` is now true only when both sides are off.
+  await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('settings.lineup') ?? 'null') as { stages: { translateBySide?: { speaker?: boolean } } } | null)?.stages.translateBySide?.speaker)).toBe(false);
   await page.keyboard.press('Escape');
 }
 
